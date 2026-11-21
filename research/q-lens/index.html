@@ -1,0 +1,1373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Where do language models bend? — Soham Padia</title>
+<meta name="description" content="Exact second-order readouts with the Q-lens show that language models bend across layers, not in any one of them, and that the bend predicts how hard to push to swap a concept.">
+<meta name="author" content="Soham Padia">
+<meta name="theme-color" content="#F3F0E8">
+<link rel="icon" type="image/png" sizes="32x32" href="/img/icon/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/img/icon/icon-192.png">
+<link rel="apple-touch-icon" href="/img/icon/apple-touch-icon.png">
+<link rel="canonical" href="https://soham-padia.github.io/research/q-lens/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Soham Padia">
+<meta property="og:url" content="https://soham-padia.github.io/research/q-lens/">
+<meta property="og:title" content="Where do language models bend?">
+<meta property="og:description" content="Exact second-order readouts with the Q-lens show that language models bend across layers, not in any one of them, and that the bend predicts how hard to push to swap a concept.">
+<meta property="og:image" content="https://soham-padia.github.io/img/share/plate-3.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Plate III. Faint paths, and one strong direction. Printed in cyanotype.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Where do language models bend?">
+<meta name="twitter:description" content="Exact second-order readouts with the Q-lens show that language models bend across layers, not in any one of them, and that the bend predicts how hard to push to swap a concept.">
+<meta name="twitter:image" content="https://soham-padia.github.io/img/share/plate-3.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<style>
+/* "Where do language models bend?": the Q-lens write-up, ported from its draft artifact into the site's paper, ink and type.
+   Colour roles: rust = J, the straight line, single pieces; Prussian blue = J + Q, the bend, the net; ink = what the model does. */
+:root{
+  /* the site's paper and ink (as in Notes); J is rust, J + Q is Prussian blue, the model itself is ink */
+  --bg:#F3F0E8; --surface:#F9F7F2; --sunk:#ECE7DB; --ink:#1D3344; --ink2:#4E6575; --muted:#6B7E8A; --rule:#DCD5C6; --grid:#E6E0D3;
+  --j:#B0602A; --jsoft:rgba(176,96,42,.16); --q:#1F4E8C; --qsoft:rgba(31,78,140,.15); --qtint:#E9ECEC; --navy:#2F7F78; --qlight:#9DB6D3;
+  --act:#1D3344; --ok:#2F6E4F; --no:#9A3B22; --warn:#8A5A00; --warnsoft:#F1E6CC;
+  --sec-a:rgba(29,51,68,.035); --sec-b:rgba(29,51,68,.08);
+  --m0:#0B2848; --m1:#1F4E8C; --m2:#6B8FBF; --m3:#2F7F78; --m4:#B0602A; --m5:#7A3B16; --m6:#A07A1E;
+  --font:"EB Garamond","Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; --head:"EB Garamond","Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.6 var(--font);-webkit-font-smoothing:antialiased;font-variant-numeric:lining-nums}
+main{max-width:760px;margin:0 auto;padding:30px max(16px,env(safe-area-inset-right)) 96px max(16px,env(safe-area-inset-left))}
+a{color:var(--q)}
+h1{font-family:var(--head);font-weight:700;font-size:clamp(34px,6.4vw,54px);line-height:1.04;letter-spacing:-.02em;margin:.25em 0 .3em}
+h2{font-family:var(--head);font-weight:700;font-size:clamp(24px,4vw,30px);line-height:1.15;letter-spacing:-.01em;margin:2.4em 0 .55em}
+h3{font-family:var(--head);font-weight:600;font-size:19px;line-height:1.25;margin:.1em 0 .35em}
+p{margin:0 0 1em}
+ul,ol{padding-left:1.3em;margin:0 0 1em}
+li{margin:.25em 0}
+.kicker{font:600 12px/1.2 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{font-size:clamp(18px,2.6vw,21px);line-height:1.5;color:var(--ink2)}
+.byline{color:var(--muted);font-size:15px;margin:18px 0 0}
+.byline b{color:var(--ink);font-weight:600}
+.tldr{background:var(--sunk);border-radius:4px;padding:16px 20px 6px;margin:30px 0}
+.tldr ul{margin:.4em 0 .6em}
+.eq{font-family:var(--head);font-size:clamp(16px,3vw,20px);text-align:center;margin:22px 0;padding:14px 8px;background:var(--surface);border:1px solid var(--rule);border-radius:4px;overflow-x:auto}
+.eq .tj{color:var(--j);font-weight:600}.eq .tq{color:var(--q);font-weight:600}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 22px}
+.three div{background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:12px 14px;font-size:15px;line-height:1.45}
+.three b{display:block;font-family:var(--head);font-size:17px;margin-bottom:2px}
+.three .j b{color:var(--j)}.three .jq b,.three .q b{color:var(--q)}
+@media (max-width:620px){.three{grid-template-columns:1fr}}
+.ex{background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:18px 18px 16px;margin:30px 0}
+@media (min-width:1000px){.ex.wide{width:940px;margin-left:calc((100% - 940px) / 2)}}
+@media (max-width:520px){.ex{padding:14px 12px}table.pb thead th,table.lb thead th{white-space:normal}}
+#toy-bars,#toy-split{overflow-x:auto}
+.ex > p.hint{font-size:15px;color:var(--ink2);margin:.2em 0 .8em}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:10px 0}
+.ctrl label{font-size:14px;color:var(--ink2);display:inline-flex;align-items:center;gap:8px}
+.ctrl output{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600;min-width:2.6em}
+input[type=range]{width:150px;accent-color:var(--ink)}
+input[type=checkbox]{accent-color:var(--ink)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+.seg-b,.chip,.btn{font:500 13px/1.1 var(--font);padding:7px 10px;border-radius:8px;border:1px solid var(--rule);background:var(--surface);color:var(--ink2);cursor:pointer}
+.seg-b[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.btn{background:var(--sunk);color:var(--ink)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:hover,.seg-b:hover,.chip:hover{border-color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+.chartbox{position:relative;margin:6px 0 0}
+.chart{display:block;max-width:100%;touch-action:manipulation}
+.tip{position:absolute;pointer-events:none;background:#1F2328;color:#F3F4F6;font-size:12.5px;line-height:1.45;padding:6px 9px;border-radius:7px;max-width:250px;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.tip .ci{opacity:.7}.tip .tj{color:#F3B08C}.tip .tq{color:#A8C8F2}
+.out{font-size:15px;line-height:1.55;color:var(--ink2);margin-top:10px}
+.out b{color:var(--ink)}
+.muted{color:var(--muted)}
+.ok{color:var(--ok);font-weight:600}.no{color:var(--no);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink2);margin:8px 0 2px}
+.sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.sw.j{background:var(--j)}.sw.q{background:var(--q)}.sw.act{background:var(--act)}.sw.navy{background:var(--navy)}.sw.qlight{background:var(--qlight)}
+.sw.dash{background:repeating-linear-gradient(90deg,var(--q) 0 3px,transparent 3px 6px)}
+svg text{font-family:var(--font)}
+.ax{font-size:11.5px;fill:var(--muted)}
+.grid{stroke:var(--grid);stroke-width:1}
+.ref{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4}
+.axis{stroke:var(--rule);stroke-width:1}
+.mark{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.hit{fill:transparent;cursor:crosshair}
+.s-j{stroke:var(--j);fill:none}.f-j{fill:var(--j)}.b-j{fill:var(--jsoft)}
+.s-q{stroke:var(--q);fill:none}.f-q{fill:var(--q)}.b-q{fill:var(--qsoft)}
+.s-act{stroke:var(--act);fill:none}.f-act{fill:var(--act)}
+.s-navy{stroke:var(--navy);fill:none}.f-navy{fill:var(--navy)}
+.f-muted{fill:var(--muted)}
+.ring{stroke:var(--surface);stroke-width:2}
+.base-pt{fill:var(--surface);stroke:var(--act);stroke-width:2}
+.sec-a{fill:var(--sec-a)}.sec-b{fill:var(--sec-b)}
+.word{font:600 13px var(--font);fill:var(--ink2)}
+.pad-ring{fill:none;stroke:var(--grid);stroke-width:1}
+.pad-edge{fill:var(--sunk);stroke:var(--rule);stroke-width:1}
+.handle{fill:var(--act);stroke:var(--surface);stroke-width:3;cursor:grab}
+.handle:focus{outline:none;stroke:var(--q)}
+.sm0{stroke:var(--m0)}.sm1{stroke:var(--m1)}.sm2{stroke:var(--m2)}.sm3{stroke:var(--m3)}.sm4{stroke:var(--m4)}.sm5{stroke:var(--m5)}.sm6{stroke:var(--m6)}
+.fm0{fill:var(--m0)}.fm1{fill:var(--m1)}.fm2{fill:var(--m2)}.fm3{fill:var(--m3)}.fm4{fill:var(--m4)}.fm5{fill:var(--m5)}.fm6{fill:var(--m6)}
+.dot.m0{background:var(--m0)}.dot.m1{background:var(--m1)}.dot.m2{background:var(--m2)}.dot.m3{background:var(--m3)}
+.dot.m4,.dot.m5,.dot.m6{background:transparent;border:2.5px solid}.dot.m4{border-color:var(--m4)}.dot.m5{border-color:var(--m5)}.dot.m6{border-color:var(--m6)}
+.hollow{fill:var(--surface);stroke-width:2.2}
+.fit{stroke-width:2;fill:none;opacity:.75}
+/* tiny model */
+.toy-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;align-items:start}
+@media (max-width:700px){.toy-grid{grid-template-columns:minmax(0,1fr)}}
+.cap{font:600 12px/1.3 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 0 6px}
+#toy-pad,#toy-plane{display:flex;justify-content:center;touch-action:none}
+#toy-pad svg{cursor:crosshair}
+.toy-out{background:var(--sunk);border-radius:4px;padding:10px 14px;margin:14px 0 4px;font-size:15px}
+.toy-out div{margin:2px 0}
+table.pb,table.lb{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+table.pb th,table.lb th{font-weight:600;color:var(--ink2);text-align:left;padding:3px 6px 3px 0;white-space:nowrap}
+table.pb thead th,table.lb thead th{font-size:11.5px;color:var(--muted);font-weight:600}
+table.pb td,table.lb td{padding:3px 6px 3px 0;vertical-align:middle}
+.pbar{display:block;height:8px;background:var(--grid);border-radius:4px;overflow:hidden;margin-bottom:1px}
+.pfill{display:block;height:100%;border-radius:4px}
+.c0 .pfill{background:var(--muted)}.c1 .pfill{background:var(--act)}.c2 .pfill{background:var(--j)}.c3 .pfill{background:var(--q)}
+td.top .pv{font-weight:700;color:var(--ink)}
+.pv{color:var(--muted);font-size:12px}
+.dbar{display:block;position:relative;height:10px;background:linear-gradient(var(--rule),var(--rule)) center/1px 100% no-repeat}
+.dfill{position:absolute;top:1px;bottom:1px;border-radius:2px}
+.l0 .dfill{background:var(--act)}.l1 .dfill{background:var(--j)}.l2 .dfill{background:var(--q)}
+.tries{margin:16px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
+@media (max-width:700px){.tries{grid-template-columns:minmax(0,1fr)}}
+.tries li{font-size:14px;line-height:1.45;color:var(--ink2);margin:0}
+.tries .btn{margin-right:6px;margin-bottom:3px}
+#toy-msg{min-height:1.4em;font-size:14px;color:var(--warn)}
+/* answer boxes */
+.qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0}
+@media (max-width:620px){.qcards{grid-template-columns:1fr}}
+.qcard{border:1px solid var(--rule);border-radius:4px;padding:14px 16px;background:var(--surface)}
+.qcard .kicker{color:var(--q)}
+.qcard p{margin:.3em 0 0;font-family:var(--head);font-size:19px;line-height:1.3;font-weight:600}
+.answer{border-left:4px solid var(--q);background:var(--qtint);padding:16px 20px 6px;border-radius:0 12px 12px 0;margin:30px 0}
+.answer h3{margin-top:0}
+.badge{display:inline-block;font:600 11px/1 var(--font);letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:999px;background:var(--warnsoft);color:var(--warn);vertical-align:middle}
+table.data{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;margin:8px 0}
+table.data th,table.data td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right}
+table.data th:first-child,table.data td:first-child{text-align:left}
+table.data thead th{font-size:12px;color:var(--muted);font-weight:600}
+table.data th.tok,table.data td.tok{text-align:left}
+table.data th.tj{color:var(--j)}table.data th.tq{color:var(--q)}
+.tok code{font:500 12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--sunk);padding:1px 5px;border-radius:4px;margin-right:3px;white-space:pre}
+table.data tr.sum td{font-weight:600;color:var(--ink)}
+.tbl{overflow-x:auto}
+.poly{font-family:var(--head);font-size:clamp(16px,3.2vw,21px);text-align:center;margin:10px 0 6px}
+.poly .t2{color:var(--j);font-weight:700}.poly .t3{color:var(--q);font-weight:700}
+.coef{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:10px 0}
+@media (max-width:620px){.coef{grid-template-columns:1fr}}
+.coef div{background:var(--sunk);border-radius:4px;padding:10px 12px;font-size:14px;line-height:1.45}
+.coef b{font-family:var(--head);font-size:18px}
+.coef .c2 b{color:var(--j)}.coef .c3 b{color:var(--q)}
+.scorebar{margin:8px 0 0}
+details.methods{border:1px solid var(--rule);border-radius:4px;padding:12px 16px;background:var(--surface);margin:16px 0}
+details.methods summary{cursor:pointer;font-weight:600}
+details.methods[open] summary{margin-bottom:8px}
+.refs{font-size:14px;color:var(--ink2)}
+.refs li{margin:.4em 0}
+.contact{font-size:15px}
+.contact code{font:500 14px/1.4 var(--font);background:var(--sunk);padding:2px 6px;border-radius:5px;user-select:all}
+footer{border-top:1px solid var(--rule);margin-top:48px;padding-top:18px;font-size:14px;color:var(--ink2)}
+.nodata{background:var(--warnsoft);color:var(--warn);padding:10px 14px;border-radius:4px}
+/* ---- site layer: Garamond sizes, italic labels instead of uppercase, the top bar, the hero, the added sections ---- */
+html{background:var(--bg)}
+a{color:var(--ink);text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:var(--muted)}
+a:hover{text-decoration-color:currentColor}
+h1{font-weight:400;font-size:clamp(40px,6.6vw,64px);line-height:1.02;letter-spacing:-.012em;margin:.15em 0 .3em}
+h2{font-weight:500;font-size:clamp(28px,4.2vw,34px);line-height:1.15;letter-spacing:-.005em;scroll-margin-top:16px}
+h2 .num{display:block;font-size:17px;font-style:italic;font-weight:400;color:var(--muted);letter-spacing:0;margin-bottom:.15em}
+h3{font-weight:600;font-size:21px}
+.kicker,.cap{font:italic 400 16px/1.3 var(--font);letter-spacing:0;text-transform:none;color:var(--muted)}
+.lede{font-size:clamp(21px,2.6vw,24px);line-height:1.45}
+.claim{font-size:21px;line-height:1.5;margin:0 0 1em}
+.byline{font-size:17px}
+.ex>p.hint,.out,.toy-out,.tries li,.three div,.qcard p,.legend,.ctrl label,.refs,.contact,footer,details.methods{font-size:17.5px}
+.ex>p.hint{color:var(--ink2)}
+.qcard p{font-size:22px;font-weight:500}
+.three b{font-size:20px}
+.ax{font-size:13.5px}
+svg text{font-family:var(--font)}
+.word{font:600 15px var(--font)}
+.seg-b,.chip,.btn{font:400 16px/1.1 var(--font);border-radius:3px;padding:6px 11px}
+.tip{background:#1D3344;color:#F3F0E8;font-size:15px;border-radius:3px}
+.tip .tj{color:#E8B48E}.tip .tq{color:#B9CFEA}
+table.data,table.pb,table.lb{font-size:16px;font-variant-numeric:lining-nums tabular-nums}
+table.data thead th,table.pb thead th,table.lb thead th{font-size:15px;font-style:italic;font-weight:400}
+.tok code{font-size:13px}
+.badge{font:italic 400 14px/1 var(--font);letter-spacing:0;text-transform:none;padding:3px 8px}
+.eq,.poly{font-family:var(--font)}
+.eq{font-size:clamp(19px,3.2vw,24px)}
+.tldr{background:var(--sunk)}
+.tldr li{margin:.45em 0}
+.answer{background:#E8EBEA}
+.toy-out{font-size:17px}
+input[type=range]{accent-color:var(--q)}
+.site-top{display:flex;justify-content:space-between;align-items:baseline;gap:.4rem 1rem;flex-wrap:wrap;padding:1.5rem clamp(1.5rem,4vw,4rem) 0 clamp(1.5rem,6vw,6rem);font-size:18px}
+.site-top a{color:var(--ink)}
+.site-top .name{font-style:italic;text-decoration:none}
+.site-links{display:flex;flex-wrap:wrap;gap:.4rem 1.5rem}
+@media (max-width:820px){.site-top{padding:.9rem 1.3rem 0;font-size:16px}.site-links{gap:.3rem 1rem}}
+.contents{display:flex;flex-wrap:wrap;gap:6px 8px;margin:22px 0 0;padding:0;list-style:none;font-size:16px}
+.contents a{display:inline-block;text-decoration:none;border:1px solid var(--rule);background:var(--surface);padding:3px 10px;border-radius:3px}
+.contents a:hover{border-color:var(--ink2)}
+.contents i{color:var(--muted);margin-right:4px}
+/* hero: the running example */
+.hero{margin:30px 0 6px;padding:22px 22px 18px;background:var(--surface);border:1px solid var(--rule);border-radius:4px}
+.hero .prompt{font-size:22px;line-height:1.45;margin:.2em 0 .7em}
+.hero .prompt .hid{white-space:nowrap;border-bottom:1.5px dashed var(--muted)}
+.hero-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px 26px;align-items:center}
+@media (max-width:640px){.hero-row{grid-template-columns:minmax(0,1fr)}}
+.latent{font-size:19px;color:var(--ink2);margin:0 0 14px}
+.latent b{font-weight:500;font-size:24px;color:var(--ink)}
+.hl{display:block;font-size:17.5px;color:var(--ink2)}
+.hl output{font-weight:600;color:var(--ink)}
+.hero input.hrange{display:block;width:100%;margin:8px 0 2px}
+.ticks{display:flex;justify-content:space-between;font-size:15px;color:var(--muted);margin:0 0 12px}
+.early{display:flex;gap:8px;align-items:baseline;font-size:17px;color:var(--ink2)}
+.answer-word{font-size:clamp(46px,8vw,70px);line-height:1;letter-spacing:-.01em;transition:color .35s}
+.answer-word.flipped{color:var(--q)}
+.top5{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 0}
+.top5 code{font:500 13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--sunk);padding:1px 6px;border-radius:3px;white-space:pre}
+.top5 code:first-child{background:var(--ink);color:var(--bg)}
+.gapbar{position:relative;height:16px;margin:16px 0 4px;background:linear-gradient(var(--muted),var(--muted)) calc(10/22.5*100%) 0/1.5px 100% no-repeat,var(--sunk);border-radius:2px}
+.gapfill{position:absolute;top:2px;bottom:2px;border-radius:2px;transition:left .35s,width .35s,background-color .35s}
+.gapscale{display:flex;justify-content:space-between;font-size:15px;color:var(--muted)}
+.hero .ctrl output{min-width:3.6em}
+.hero-note{font-size:16px;color:var(--ink2);margin:12px 0 0}
+/* added sections */
+.verdict{border:1px solid var(--rule);background:var(--surface);border-radius:4px;margin:18px 0 22px}
+.vrow{display:grid;grid-template-columns:minmax(0,13rem) minmax(0,1fr);gap:4px 22px;padding:16px 18px;border-top:1px solid var(--rule)}
+.vrow:first-child{border-top:0}
+.vrow .job{font-weight:500}
+.vrow .vw{display:block;font-size:24px;line-height:1.2;margin-top:2px}
+.vrow .vw.yes{color:var(--ok)}.vrow .vw.no{color:var(--no)}.vrow .vw.only{color:var(--q)}
+.vrow .body{font-size:17.5px;color:var(--ink2)}
+.vrow .body ul{margin:0;padding-left:1.1em}
+@media (max-width:620px){.vrow{grid-template-columns:minmax(0,1fr)}}
+.limits{font-size:18px}
+.limits li{margin:.35em 0}
+details.deep,details.qa{border:1px solid var(--rule);background:var(--surface);border-radius:4px;padding:12px 18px;margin:14px 0}
+details.deep summary,details.qa summary{cursor:pointer;font-weight:500}
+details.deep[open] summary{margin-bottom:10px}
+details.deep table{border-collapse:collapse;width:100%;font-size:17px;font-variant-numeric:lining-nums tabular-nums;margin:6px 0 12px}
+details.deep th,details.deep td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+details.deep th{font-style:italic;font-weight:400;color:var(--muted)}
+details.deep td.n,details.deep th.n{text-align:right}
+.mx{display:inline-grid;grid-template-columns:repeat(2,auto);gap:4px;margin:4px 14px 8px 0;vertical-align:top}
+.mx span{border:1px solid var(--rule);background:var(--bg);padding:3px 12px;text-align:center;border-radius:3px}
+.mx span.hot{border-color:var(--q);color:var(--q);font-weight:600}
+.qalist details.qa{margin:8px 0;font-size:18px}
+.qalist details.qa p{margin:.6em 0 .2em}
+dl.gloss{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:6px 16px;margin:6px 0 0;font-size:17.5px}
+dl.gloss dt{font-weight:500}
+dl.gloss dd{margin:0;color:var(--ink2)}
+@media (max-width:560px){dl.gloss{grid-template-columns:1fr}dl.gloss dd{margin-bottom:6px}}
+@media (max-width:560px){.ctrl label{flex-wrap:wrap}#e5-gv{min-width:0!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+</style>
+</head>
+<body>
+<nav class="site-top" aria-label="Site">
+  <a class="name" href="/">Soham Padia</a>
+  <span class="site-links">
+    <a href="/blog">Notes</a>
+    <a href="/lab/">Lab</a>
+    <a href="mailto:padia.so@northeastern.edu">Email</a>
+    <a href="https://github.com/soham-padia">GitHub</a>
+    <a href="https://linkedin.com/in/soham-padia">LinkedIn</a>
+    <a href="/talk/">Talk to me about…</a>
+  </span>
+</nav>
+<main>
+<p class="kicker">Research · November 2026 · draft</p>
+<h1>Where do language models bend?</h1>
+<p class="lede">Lenses, probes and steering vectors all treat a language model as if it were straight. We measure, exactly, the part of the response that a straight line misses — and find that it lives across layers, not in any one of them.</p>
+<p class="claim"><b>No single layer, attention head or neuron holds the bend: the biggest block makes 15% of it, and from the third order on, layers bend each other’s bends. The same bend predicts how hard you have to push to swap a concept the model is thinking about.</b></p>
+<p class="byline"><b>Soham Padia</b> · Northeastern University · November 2026 · Paper: <i>The Q-Lens: Exact Second-Order Readouts Show That Language Models Bend Across Layers</i> (preprint coming soon)</p>
+<p class="nodata" id="nodata" hidden>The data did not load, so the interactives are off.</p>
+<ul class="contents" aria-label="Contents">
+<li><a href="#straight"><i>01</i>Straight lines</a></li>
+<li><a href="#three"><i>02</i>Three readings</a></li>
+<li><a href="#real"><i>03</i>Real models</a></li>
+<li><a href="#where"><i>04</i>Where is the bend?</a></li>
+<li><a href="#layers"><i>05</i>Layers bending layers</a></li>
+<li><a href="#swaps"><i>06</i>Concept swaps</a></li>
+<li><a href="#good"><i>07</i>What it’s good for</a></li>
+<li><a href="#next"><i>08</i>What’s next</a></li>
+<li><a href="#qa"><i>Q&amp;A</i></a></li>
+</ul>
+
+<figure class="hero" id="hero">
+<p class="kicker">The running example · Qwen3.8-27B, real outputs</p>
+<p class="prompt">“Fact: The capital of the country famous for croissants is the city of <span class="hid">…</span>”</p>
+<div class="hero-row">
+<div>
+<p class="latent">To answer, the model has to think of <b id="h-lat">France</b>, a word the prompt never contains.</p>
+<label class="hl" for="h-l">Swap France → China at layer 40, with strength λ = <output id="h-lv">0.25</output></label>
+<input type="range" class="hrange" id="h-l" min="0" max="4" step="1" value="0" aria-describedby="h-note">
+<div class="ticks" aria-hidden="true"><span>0.25</span><span>0.5</span><span>0.75</span><span>1</span><span>2</span></div>
+<label class="early"><input type="checkbox" id="h-early"> Swap too early instead (layers 16–31, λ = 1)</label>
+</div>
+<div>
+<p class="cap" style="margin:0">The model answers</p>
+<div class="answer-word" id="h-ans">Paris</div>
+<div class="top5" id="h-top" aria-label="Top five next tokens"></div>
+<div class="gapbar" aria-hidden="true"><span class="gapfill" id="h-gap"></span></div>
+<div class="gapscale"><span>Paris ahead</span><span id="h-gv"></span><span>Beijing ahead</span></div>
+</div>
+</div>
+<p class="hero-note" id="h-note">Move λ: at 1 the two coordinates are fully exchanged. The answer flips between 0.5 and 0.75. Read once before any swap, the bend Q predicts that flip point to within a median factor of 1.65, against 3.9 for the straight line (section 06).</p>
+</figure>
+
+<div class="tldr">
+<p class="kicker">In short</p>
+<ul>
+<li><b>The straight line holds only near the output.</b> Push a hidden state, and the model's response is close to a straight line when only a few blocks remain. With every block the push passes through, the bend grows by about 5–6%. The rate is the same in four Qwen models.</li>
+<li><b>No piece carries the bend.</b> We split the bend (the second-order term Q) exactly over every block, attention head and MLP neuron. The biggest block makes <span data-fill="e5.block">15%</span> of it, the biggest head <span data-fill="e5.heads">4%</span>, the biggest neuron <span data-fill="e5.neurons">1.9%</span>. The blocks' bends mostly cancel.</li>
+<li><b>From the third order on, layers bend each other's bends.</b> About half or more of the third-order term is one block bending a bend that an earlier block made. A tool that looks at one layer at a time cannot see that part.</li>
+<li><b>The bend predicts how hard to push.</b> Swapping the hidden country in "the capital of the country famous for croissants" turns Paris into Beijing. From one derivative pass before any swap, J + Q predicts the strength at which the answer flips to within a median ×1.65, against ×3.9 for the straight line, and it is closer in 95% of cases.</li>
+</ul>
+</div>
+
+<h2 id="straight"><span class="num">01</span>Straight lines work suspiciously well</h2>
+<p>Interpretability runs on straight lines. Linear probes read concepts out of hidden states. Steering vectors add a direction and the model follows. The logit lens and the tuned lens read a hidden state through a linear map. The Jacobian lens (J-lens) goes one step further. It reads what a push at one layer does to the output through the model's own derivative, the Jacobian J [1].</p>
+<p>But a language model is a deep stack of nonlinear blocks. It is not obvious that straight lines should work at all. Two questions follow us through this post:</p>
+<div class="qcards">
+<div class="qcard"><span class="kicker">Question 1</span><p>Why is so much of a language model linearly readable?</p></div>
+<div class="qcard"><span class="kicker">Question 2</span><p>Why do we explain models one layer, head or neuron at a time, and not in bigger units that span layers?</p></div>
+</div>
+<p>This post does not settle either question. It measures the thing both are about: <b>the bend</b>, the part of a model's response that a straight line misses.</p>
+
+<h2 id="three"><span class="num">02</span>Three ways to read a push</h2>
+<p>Push the hidden state h at some layer by a small amount ε in a direction d, and watch the output F. Taylor's theorem splits the response into pieces:</p>
+<div class="eq">F(h + εd) ≈ F(h) + <span class="tj">ε·J d</span> + <span class="tq">½ε²·Q(d, d)</span> + …</div>
+<div class="three">
+<div class="j"><b>J-lens</b>Reads only the straight-line part, εJd. It assumes the output moves in proportion to the push.</div>
+<div class="jq"><b>J + Q</b>Adds the first bend, ½ε²Q(d,d). The prediction is now a parabola instead of a line.</div>
+<div class="q"><b>Q-lens</b>Reads the bend alone. It is what the push does that no straight line can.</div>
+</div>
+<p>Q is a second derivative, and for a model with billions of parameters it sounds out of reach. It isn't. Nesting forward-mode differentiation (a Jacobian-vector product of a Jacobian-vector product) gives Q(d,d) for one direction at a small constant multiple of a forward pass. It is exact, not a finite-difference estimate, and we check every number against finite steps.</p>
+
+<figure class="ex" id="e1">
+<p class="kicker">Interactive · the smallest model</p>
+<h3>A straight line is a promise</h3>
+<p class="hint">One number passes through a stack of blocks, each adding a small bend: x ← x + a·tanh(wx + b). The black curve is what the stack actually does to a push. Move the push and compare the three readings, then add blocks.</p>
+<div class="ctrl">
+<label>blocks <input type="range" id="e1-k" min="1" max="24" step="1" value="5"><output id="e1-kv">5</output></label>
+<label>push <input type="range" id="e1-e" min="-1.5" max="1.5" step="0.01" value="0.8"><output id="e1-ev">+0.80</output></label>
+</div>
+<div class="ctrl">
+<label><input type="checkbox" id="e1-sj" checked><span class="sw j"></span>J (straight line)</label>
+<label><input type="checkbox" id="e1-sq" checked><span class="sw q"></span>J + Q</label>
+<label><input type="checkbox" id="e1-so"><span class="sw dash"></span>Q alone (the bend)</label>
+</div>
+<div class="chartbox" id="e1-chart"></div>
+<p class="out" id="e1-out"></p>
+</figure>
+<p>With one block, the straight line is good for most pushes. With twenty, it bends away almost at once. Each block bends the response a little, and the bends <i>compound</i>. Adding Q buys a wider range, until the push gets too big for a parabola too.</p>
+<details class="deep">
+<summary>Index by index: what J and Q are, and how Q is computed without a 10 TB table</summary>
+<p>In a real model the input is not one number. The hidden state h is a list of numbers (4,096 of them in Qwen3-8B), and the output F is one score, a logit, per vocabulary token (about 152,000). The letters only say which number in which list.</p>
+<table>
+<thead><tr><th>Letter</th><th>Points into</th><th class="n">Choices (Qwen3-8B)</th></tr></thead>
+<tbody>
+<tr><td><i>i</i></td><td>the output: which token’s score</td><td class="n">about 152,000</td></tr>
+<tr><td><i>j</i></td><td>the hidden state: the number you nudge</td><td class="n">4,096</td></tr>
+<tr><td><i>k</i></td><td>the hidden state: a second number you nudge</td><td class="n">4,096</td></tr>
+</tbody></table>
+<p><b>J<sub>ij</sub> = ∂F<sub>i</sub>/∂h<sub>j</sub></b> asks: nudge hidden number j a little; how much does token i’s score move? That is a table of about 620 million entries. <b>Q<sub>ijk</sub> = ∂²F<sub>i</sub>/∂h<sub>j</sub>∂h<sub>k</sub></b> asks: does nudging j change how much nudging k moves token i? Curvature is two nudges interacting, so it needs two hidden-state letters: about 2.5 trillion entries, roughly 10 TB in 32-bit floats. Nobody stores it.</p>
+<p><b>A two-number example.</b> Let the “model” be f(h₁, h₂) = h₁ × h₂, the kind of product the gate in Qwen’s MLPs computes, at h = (2, 3).</p>
+<p><span class="mx" aria-label="J"><span>3</span><span>2</span></span><span class="mx" aria-label="Q"><span>0</span><span class="hot">1</span><span class="hot">1</span><span>0</span></span></p>
+<p>J = (3, 2). Q has zeros on the diagonal (each number alone acts like a straight line) and ones off it (pushing h₁ changes how much h₂ matters). J cannot see that interaction. Push both numbers by 0.5: the real change is 2.5 × 3.5 − 2 × 3 = 2.75, the J guess is 3 × 0.5 + 2 × 0.5 = 2.50 (9% off), and Q adds ½ × (0.25 + 0.25) = 0.25, which makes it exact. A real model has terms beyond second order, so there the errors are small but never zero.</p>
+<p><b>Getting Q without the table.</b> We only need Q along the push we care about, Q(δ, δ): one number per output token. A Jacobian-vector product (jvp) runs the model forward while carrying the direction the input moves in, and returns Jδ without building J. A jvp inside a jvp returns Q(δ, δ) directly, for a few forward passes. It is exact, it agrees with finite differences (cosine ≥ 0.995), and it runs in fp32: in bf16 the rounding noise is as large as the second-order term.</p>
+</details>
+
+<figure class="ex wide" id="toy">
+<p class="kicker">Interactive · a tiny language model</p>
+<h3>Steer a tiny model, read it three ways</h3>
+<p class="hint">This model has a hidden state of two numbers, 12 blocks of 8 neurons each, and a vocabulary of six words. Its output is a point in the plane, and the word it predicts is the sector the point lands in. Drag on the left to push the hidden state. On the right you see where the output really goes (black), where the J-lens says it goes (orange), and where J + Q says it goes (blue). The thin blue arrow at the end is the Q-lens: the bend alone. Every derivative here is exact.</p>
+<div class="toy-grid">
+<div>
+<p class="cap">Your push (size relative to the hidden state)</p>
+<div id="toy-pad"></div>
+<div class="ctrl">
+<label>blocks to go <input type="range" id="toy-k" min="1" max="12" step="1" value="8"><output id="toy-kv">8</output></label>
+<label>bendiness <input type="range" id="toy-g" min="0" max="200" step="5" value="120"><output id="toy-gv">1.2</output></label>
+</div>
+</div>
+<div>
+<p class="cap">The output, and the word it picks</p>
+<div id="toy-plane"></div>
+<div class="legend"><span><span class="sw act"></span>model</span><span><span class="sw j"></span>J-lens</span><span><span class="sw q"></span>J + Q</span><span>○ no push</span></div>
+</div>
+</div>
+<div class="toy-out" id="toy-out"></div>
+<div class="toy-grid">
+<div><p class="cap">Word probabilities</p><div id="toy-bars"></div></div>
+<div><p class="cap">Change in each word's score, split</p><div id="toy-split"></div></div>
+</div>
+<p class="cap" style="margin-top:16px">Things to try</p>
+<p id="toy-msg" role="status"></p>
+<ul class="tries">
+<li><button class="btn" type="button" data-try="nudge">Nudge gently</button>A 10% push: all three readings agree. This is the regime where linear tools shine.</li>
+<li><button class="btn" type="button" data-try="shove">Shove hard</button>A 90% push: the black curve leaves the orange line. Does J + Q follow it?</li>
+<li><button class="btn" type="button" data-try="flip">Flip the push</button>J's change flips sign. Q's doesn't: Q(−d,−d) = Q(d,d). The bend is the part of the response that ignores the push's sign.</li>
+<li><button class="btn" type="button" data-try="straight">Straighten the model</button>Bendiness 0 makes every block linear. The J-lens becomes exact and the Q-lens goes blank.</li>
+<li><button class="btn" type="button" data-try="early">Push early</button><button class="btn" type="button" data-try="late">Push late</button>More blocks to go means more bend. Watch how far each reading stays within 10%.</li>
+<li><button class="btn" type="button" data-try="lensflip">Find a lens flip</button>The smallest push at this depth where the J-lens confidently names the wrong word and J + Q names the right one. (The page opens on one.)</li>
+<li><button class="btn" type="button" data-try="new">New random model</button>Models differ. Some bend early, some barely at all.</li>
+</ul>
+<p class="cap" style="margin-top:18px">Where the bend came from: one arrow per block</p>
+<p class="hint" style="font-size:14px;color:var(--ink2);margin:0 0 4px">Q splits exactly into one piece per block (orange), each carried to the output. Laid end to end they add up to Q (blue). Hold on to this picture for later.</p>
+<div class="chartbox" id="toy-chain"></div>
+<p class="out" id="toy-chain-out"></p>
+</figure>
+
+<h2 id="real"><span class="num">03</span>The same readings in real language models</h2>
+<p>We pushed the hidden state of four Qwen models (Qwen3-8B, Qwen3-14B, Qwen3-32B and Qwen3.8-27B) at seven depths each. The pushes went in two kinds of direction: random ones, and directions taken from real hidden states of other text. Their sizes were 5–40% of the typical hidden-state length. We read the change in the last layer's hidden state for 8 contexts × 8 directions per setting. Every number below is a median with a 95% bootstrap interval that resamples both contexts and directions.</p>
+
+<figure class="ex" id="e2">
+<p class="kicker">Real models · Taylor error at the output</p>
+<h3>Near the output the line holds; far from it, nothing does</h3>
+<p class="hint">How wrong each reading is about the output's change, against the number of blocks between push and output. Hover for the numbers.</p>
+<div class="ctrl"><div class="seg" id="e2-model"></div></div>
+<div class="ctrl"><span class="muted" style="font-size:14px">push size</span><div class="seg" id="e2-alpha"></div><div class="seg" id="e2-type"></div></div>
+<div class="legend"><span><span class="sw j"></span>J-lens (straight line)</span><span><span class="sw q"></span>J + Q</span><span class="muted">bands: 95% CI</span></div>
+<div class="chartbox" id="e2-chart"></div>
+<p class="out" id="e2-out"></p>
+</figure>
+<p>Near the output (7–15 blocks to go), adding Q cuts the error by about <b>9×</b> at a 10% push, in every model. Far from it (47–55 blocks to go), both readings are off by more than half. The response is no longer a small bend on a line.</p>
+
+<figure class="ex" id="e3">
+<p class="kicker">Real models · how fast the bend grows</p>
+<h3>The bend grows by the same 5–6% per block in every Qwen model</h3>
+<p class="hint">|Q|/|J| compares the size of the bend with the size of the straight-line part, for a push as long as a typical hidden state. Each point is one push depth and readout depth. The lines are fits for the Qwen models; hollow points are looped models, which run the same blocks many times.</p>
+<div class="ctrl"><div class="seg" id="e3-type"></div></div>
+<div class="ctrl" id="e3-chips"></div>
+<div class="chartbox" id="e3-chart"></div>
+<div class="ctrl"><label>blocks traversed <input type="range" id="e3-k" min="1" max="96" step="1" value="32"><output id="e3-kv">32</output></label></div>
+<p class="out" id="e3-out"></p>
+</figure>
+<p>On a log scale the Qwen points fall on straight lines with the same slope. The bend's share grows by <b>5–6% per block</b> (fitted slopes 0.052–0.062, overlapping intervals) and doubles every 11–14 blocks. The looped models, Ouro and Huginn, follow the same curve for about 8 blocks, then flatten. At 48 blocks they bend <b>4–6× less</b> than a Qwen model would.</p>
+
+<div class="answer">
+<p class="kicker">Back to Question 1</p>
+<h3>Why is so much linearly readable?</h3>
+<p>We can answer a narrower version: why do straight-line readings of a push work? Three reasons, all measured:</p>
+<ol>
+<li><b>We usually read near the output.</b> Lenses, probes and steering are mostly judged at or a few blocks before the output. With few blocks left, the bend is small, because it grows only 5–6% per block.</li>
+<li><b>The residual stream adds; it does not multiply.</b> Each block adds its output to the stream. At second order, that means the bends of different blocks just add up. There are no cross-layer terms in Q.</li>
+<li><b>The bends mostly cancel.</b> Each block bends in its own direction in a space of thousands of dimensions. Their sum comes out several times shorter than the bends laid end to end (next section).</li>
+</ol>
+<p>What this does not explain: features that are not linear at all (days of the week live on a circle [4]), the early layers, where everything bends, and why looped models stay straighter.</p>
+</div>
+
+<h2 id="where"><span class="num">04</span>Where is the bend?</h2>
+<p>Q has an exact decomposition. Each block adds to the residual stream, so the chain rule splits Q into one term per block, with no cross terms:</p>
+<div class="eq">Q = Σ<sub>b</sub> J<sub>b→out</sub> · Q<sub>b</sub>(τ<sub>b</sub>, τ<sub>b</sub>)</div>
+<p>Each term is block b's own curvature, applied to the push as it arrives at that block (τ<sub>b</sub>) and carried to the output by the straight-line map. You saw these terms as orange arrows in the tiny model. The same split goes further, into every norm, attention and MLP piece, every attention head and every MLP neuron. We computed all of them, exactly. So which piece is the bend?</p>
+
+<figure class="ex" id="e4">
+<p class="kicker">Real model · Qwen3.8-27B, push after block 8</p>
+<h3>Bends that cancel</h3>
+<p class="hint">These are the 55 real per-block bends between the push and the output, at their measured lengths, laid end to end. Their directions live in thousands of dimensions, so this sketch lets you choose how much they agree. Before you reveal: how much do you think the blocks agree?</p>
+<div class="ctrl"><label>agreement between blocks <input type="range" id="e4-a" min="0" max="100" step="1" value="60"><output id="e4-av">60%</output></label>
+<button class="btn primary" type="button" id="e4-go">Reveal the model</button></div>
+<div class="chartbox" id="e4-chart"></div>
+<div class="chartbox" id="e4-scale"></div>
+<p class="out" id="e4-out"></p>
+</figure>
+<p>Laid end to end, the block bends are <b><span data-fill="e4.ci">5.6×</span></b> longer than the net bend Q (median over 64 cases). If the bends pointed in unrelated directions, the chain would be <span data-fill="e4.yard">6.4×</span> longer. The real model sits close to that. Its blocks agree a little more than chance, nowhere near enough to add up. Q is the small remainder of a lot of bending.</p>
+
+<figure class="ex" id="e5">
+<p class="kicker">Real model · Qwen3.8-27B · a guessing game</p>
+<h3>How many pieces does it take?</h3>
+<p class="hint">Keep the biggest pieces, add them up, and see how much of the bend (measured along its own direction) is still missing. Pick a kind of piece, guess, then reveal.</p>
+<div class="ctrl"><div class="seg" id="e5-level"></div></div>
+<div class="ctrl"><span class="muted" style="font-size:14px">blocks between push and output</span><div class="seg" id="e5-src"></div></div>
+<p id="e5-q" style="font-weight:600;margin:12px 0 4px"></p>
+<div class="ctrl"><label>your guess <input type="range" id="e5-g" min="0" max="1000" step="1" value="300"><output id="e5-gv" style="min-width:9em"></output></label>
+<button class="btn primary" type="button" id="e5-go">Reveal</button></div>
+<div class="chartbox" id="e5-chart"></div>
+<p class="out" id="e5-out"></p>
+</figure>
+<p>No piece is the answer. The biggest single block makes <span data-fill="e5.block">15%</span> of Q, measured along Q's direction. The biggest single attention site makes <span data-fill="e5.site">11%</span>, the biggest head <span data-fill="e5.heads">4%</span> and the biggest neuron <span data-fill="e5.neurons">1.9%</span>. Even the best single block leaves <span data-fill="e5.best">90%</span> of Q unexplained. Rebuilding the whole arrow of Q (its direction as well as its length) to within 10% takes <b><span data-fill="e5.vec">50</span> of the 55 blocks</b>. Attention and MLPs share the bend about equally (47% and 44%).</p>
+
+<h2 id="layers"><span class="num">05</span>Layers bending layers</h2>
+<p>So far each block's bend has been its own. That stops at the third order. Take two one-number "layers", f(x) = x + a x² and g(y) = y + b y², and stack them:</p>
+<div class="eq">g(f(x)) = x + <span class="tj">(a + b) x²</span> + <span class="tq">2ab x³</span> + a²b x⁴</div>
+<p>The x² term is a <b>sum</b>: each layer's own bend, added. The x³ term is a <b>product</b>: g bending the bend that f made. It vanishes if either layer is straight.</p>
+
+<figure class="ex" id="e6">
+<p class="kicker">Interactive · two layers</p>
+<h3>A bend of a bend</h3>
+<div class="ctrl">
+<label>a (first layer's bend) <input type="range" id="e6-a" min="-1" max="1" step="0.05" value="0.5"><output id="e6-av">0.50</output></label>
+<label>b (second layer's bend) <input type="range" id="e6-b" min="-1" max="1" step="0.05" value="0.3"><output id="e6-bv">0.30</output></label>
+</div>
+<div class="poly" id="e6-poly"></div>
+<div class="coef"><div class="c2" id="e6-c2"></div><div class="c3" id="e6-c3"></div></div>
+<div class="legend"><span><span class="sw act"></span>g(f(x))</span><span><span class="sw j"></span>J</span><span><span class="sw q"></span>J + Q</span><span><span class="sw navy"></span>J + Q + T</span></div>
+<div class="chartbox" id="e6-chart"></div>
+</figure>
+
+<p>In Qwen the third-order term T splits the same way. Part of it is each piece bending its own input. The rest is cross terms: one piece bending a bend that another piece made, either inside the same block (attention, then the MLP after it) or between blocks. We split T exactly.</p>
+
+<figure class="ex" id="e7">
+<p class="kicker">Real models · the third-order split <span class="badge prelim">preliminary</span></p>
+<h3>Half or more of T is one block bending another's bend</h3>
+<div class="ctrl"><div class="seg" id="e7-model"></div><div class="seg" id="e7-type"></div></div>
+<div class="legend"><span><span class="sw j"></span>a piece bending its own input</span><span><span class="sw qlight"></span>cross, inside one block</span><span><span class="sw q"></span>cross, between blocks</span></div>
+<div class="chartbox" id="e7-chart"></div>
+<p class="out" id="e7-out"></p>
+<p class="cap" style="margin-top:14px">Does T help? Error at the output for a big push</p>
+<div class="ctrl"><span class="muted" style="font-size:14px">push size</span><div class="seg" id="e7-alpha"></div></div>
+<div class="tbl" id="e7-table"></div>
+<p class="out muted prelim">Preliminary: these numbers come from a TF32 run with 2 contexts, in which 10 of 96 cases miss the 1% exactness check (by at most 2.3%). An fp32 rerun with 4 contexts is in progress.</p>
+</figure>
+<p>About half or more of T is between blocks: median <span data-fill="c5.8">49%</span> for Qwen3-8B, <span data-fill="c5.27">57%</span> for Qwen3.8-27B. It also matters for prediction. At a 5% push after block 24 of the 27B, adding T cuts J + Q's error from <span data-fill="c5.jq">2.9%</span> to <span data-fill="c5.jqt">1.5%</span>, but keeping only the single-piece part of T gets it to only <span data-fill="c5.self">2.7%</span>. This holds inside the range where the series converges. After block 8, it already diverges at a 5% push.</p>
+
+<h2 id="swaps"><span class="num">06</span>Swapping a concept, and predicting how hard to push</h2>
+<p>So far every push went in a random or data direction, and we read a hidden state. The J-lens paper's most striking test is a behaviour you can see [1]. Ask Qwen3.8-27B to complete "Fact: The capital of the country famous for croissants is the city of", and it says Paris. France is never named; the model has to think of it on the way. The J-lens gives each word a direction at each layer. Exchange the hidden state's coordinates along France and China at layer 40, and the answer becomes Beijing.</p>
+
+<figure class="ex" id="swap">
+<p class="kicker">Real model · Qwen3.8-27B · a two-hop concept swap</p>
+<h3>France → China at layer 40: Paris becomes Beijing from λ = 0.75</h3>
+<p class="hint">λ is the swap strength: at 1, the two coordinates are fully exchanged. With no swap the top 5 are the same as at λ = 0.25. The gap is Beijing's logit minus Paris's.</p>
+<div class="tbl"><table class="data">
+<thead><tr><th>swap</th><th class="tok">top 5 next tokens</th><th>gap</th></tr></thead>
+<tbody>
+<tr><td>L40, λ = 0.25</td><td class="tok"><b><code>Paris</code></b><code>\n</code><code>______</code><code>what</code><code>____</code></td><td>−9.77</td></tr>
+<tr><td>L40, λ = 0.5</td><td class="tok"><b><code>Paris</code></b><code>\n</code><code>______</code><code>what</code><code>____</code></td><td>−6.53</td></tr>
+<tr><td>L40, λ = 0.75</td><td class="tok"><b><code>Beijing</code></b><code>Bangkok</code><code>\n</code><code>______</code><code>what</code></td><td>+5.17</td></tr>
+<tr><td>L40, λ = 1</td><td class="tok"><b><code>Beijing</code></b><code>\n</code><code>what</code><code>Bangkok</code><code>______</code></td><td>+9.85</td></tr>
+<tr><td>L40, λ = 2</td><td class="tok"><b><code>Beijing</code></b><code>\n</code><code>what</code><code>__</code><code>______</code></td><td>+12.10</td></tr>
+<tr><td>layers 16–31, λ = 1</td><td class="tok"><b><code>Vienna</code></b><code>\n</code><code>what</code><code>______</code><code>...</code></td><td>−3.00</td></tr>
+</tbody></table></div>
+<p class="out">The flip comes between λ = 0.5 and 0.75. Swapping too early (layers 16–31) knocks out Paris but lands on the wrong capital.</p>
+<p class="cap" style="margin-top:16px">How hard to push? Error of the predicted flip strength</p>
+<p class="hint">Both predictions use only the derivatives at λ = 0: the slope (J), or the slope and the bend (J + Q). The error is the median factor between predicted and actual flip strength, over cases that flip within the tested strengths.</p>
+<div class="tbl"><table class="data">
+<thead><tr><th>swap at</th><th>cases</th><th class="tj">J</th><th class="tq">J + Q</th><th>J + Q closer</th></tr></thead>
+<tbody>
+<tr><td>layer 24</td><td>134</td><td>×7.5</td><td>×2.6</td><td>96%</td></tr>
+<tr><td>layer 40</td><td>146</td><td>×3.6</td><td>×1.51</td><td>99%</td></tr>
+<tr><td>layer 48</td><td>146</td><td>×2.8</td><td>×1.38</td><td>99%</td></tr>
+<tr><td>layer 56</td><td>118</td><td>×1.45</td><td>×1.13</td><td>82%</td></tr>
+<tr><td>layers 40–55</td><td>147</td><td>×2.1</td><td>×1.23</td><td>98%</td></tr>
+<tr><td>layers 24–59</td><td>147</td><td>×1.75</td><td>×1.23</td><td>76%</td></tr>
+<tr class="sum"><td>all 11 layers and 5 bands</td><td>2030</td><td>×3.9</td><td>×1.65</td><td>95%</td></tr>
+</tbody></table></div>
+</figure>
+
+<p>Across 147 such prompts (8 countries; their capital, language or continent, each clued without naming the country), a full swap at layer 40 makes the swapped country's answer the top prediction in 82% of trials, and a swap over a band of layers in 93%. A random direction of the same size flips none. Swapping an unrelated pair of countries flips 1–3% and leaves the answer in place in 94–97%. Swapping the hidden country beats swapping the answer itself from layer 24 to 48 (layer 40: 82% against 56%); the answer swap wins only at layer 56 (76% against 27%). The model uses the country at mid-depth and forms the answer late. On the J-lens paper's own one-hop trials, our band swap succeeds 34% of the time (countries 81%), against about 40% reported there.</p>
+<p><b>Q predicts how hard to push.</b> Before any swap is run, one nested jvp at zero strength gives the slope and the bend of the gap between the new answer and the old one. The straight line predicts the flip where the slope alone closes the gap; J + Q adds the bend. Over 2030 cases, J + Q's predicted strength is off by a median factor of <b>×1.65</b> and J's by <b>×3.9</b>, and J + Q is closer in <b>95%</b> of cases. At layer 40 it is ×1.5 against ×3.6; over the band 40–55, ×1.23 against ×2.1. Read at the starting point, the bend cuts the typical error of the dose from a factor of 3.9 to 1.65.</p>
+<p>The limits, as measured: the estimate is still off by a median ×1.65, not exact. J + Q's lead is smallest late and wide, closer in 82% of cases at layer 56 and 76% for the band 24–59, against at least 93% at every other layer and band. It predicts no flip in 1% of cases. And this is one model, one lens fitted on 96 prompts, and one kind of swap.</p>
+
+<div class="answer">
+<p class="kicker">Back to Question 2</p>
+<h3>Why one layer at a time?</h3>
+<p>Because, to first and second order, one layer at a time is exactly right. J is a product of per-block maps, and Q is a sum of per-block terms. Tools that look at one layer, head or neuron inherited a split that is exact at those orders. Two things break the picture:</p>
+<ol>
+<li><b>The pieces don't localise.</b> Q is a sum of block terms, but no term is close to Q, and they cancel against each other. Explaining Q means explaining many blocks at once.</li>
+<li><b>From the third order on, the bend is relational.</b> Half or more of T is one block acting on another block's bend. No one-layer decomposition contains that term.</li>
+</ol>
+<p>The swaps let us test the practical version of the question. For reading, scanning the J-lens across layers finds the hidden country in the top 10 at some layer for 83% of our two-hop prompts (4% for a control country), against 46% at the best fixed layer, while averaging the lens over a window of layers does not help (−0.04 [−0.10, 0.00]). For steering, a band of layers beats the best single layer at equal strength (one-hop 34% against 17%; two-hop 93% against 82%) and works from any start at layer 24 or later, but a well-chosen single layer is cheaper per unit of total push (two-hop, total push ≤ 0.1: 69% against 5%).</p>
+<p>If a model's interesting nonlinear behaviour lives across layers, our unit of explanation has to span layers too.</p>
+</div>
+
+<h2 id="good"><span class="num">07</span>What the Q-lens is good for, and what it isn’t</h2>
+<p>Is the Q-lens better than the J-lens? It depends on the job.</p>
+<div class="verdict">
+<div class="vrow"><div class="job">Reading which token a hidden state stands for<span class="vw no">No</span></div><div class="body">Adding exact Q to the J-lens readout lowered the score on 5 of 6 evaluation sets. For reading, Q complements J; it does not replace it.</div></div>
+<div class="vrow"><div class="job">Predicting what an intervention will do<span class="vw yes">Yes, clearly</span></div><div class="body"><ul>
+<li>About 9× less error than J near the output at a 10% push, and 7–10× across four Qwen models.</li>
+<li>The dose for a concept swap: within ×1.65 of the strength where the answer flips, against ×3.9 for J. J + Q is closer in 95% of 2,030 cases.</li>
+<li>Which swaps flip at all: AUC 0.93 for Q against 0.89 for J (difference 95% CI [0.014, 0.062]).</li></ul></div></div>
+<div class="vrow"><div class="job">Measuring how and where models bend, and how two concepts interact<span class="vw only">The only tool</span></div><div class="body">J is additive by construction, so it sees neither. Q measures the bend exactly, and Q(a, b) names the token two concepts make together: it ranks that token in the top 10 of about 248,000 for 15–17% of pairs at late layers (3% or fewer early), against about 0 for mismatched pairs.</div></div>
+<div class="vrow"><div class="job">Large moves far from the output<span class="vw no">No</span></div><div class="body">Its useful radius is pushes of about 5–40% of the hidden state’s length. With 47–55 blocks to go, J + Q is no better than J (both 55–69% off). Real answer flips lie beyond that radius: at λ = 1, J + Q still falls 2–3× short of the actual effect.</div></div>
+</div>
+<p>Other limits, as measured:</p>
+<ul class="limits">
+<li><b>It needs fp32.</b> In bf16, rounding noise is as large as the second-order term at a 5% push.</li>
+<li><b>Interactions cost pairs.</b> One nested jvp per pair of directions, so screening N features takes N² passes.</li>
+<li><b>Non-perturbative computation is out of reach.</b> In slot swaps, Q explains 0–2% of the interaction.</li>
+<li><b>Behaviour is further away than the radius.</b> Predicting a questionnaire score from J + Q was off by orders of magnitude. And a steering direction found from Q moved a self-reported emotion score without changing what the model wrote: it hacked the score, not the state. A classic steering direction for the same emotion kept 86% of its effect in the model’s own words.</li>
+<li><b>Mixture-of-experts routing is held fixed</b>, and expert switching reaches ±11% at large pushes.</li>
+<li><b>Scope.</b> The dense-model results are Qwen only so far, and the swap lens was fitted on 96 prompts. OLMo-2-7B is next.</li>
+</ul>
+
+<h2 id="next"><span class="num">08</span>What's next</h2>
+<p>These are open questions I would love help with:</p>
+<ul>
+<li><b>Why do the bends cancel the way unrelated directions would?</b> Is that something training finds, or just what high dimensions do?</li>
+<li><b>Which block pairs make the cross-layer bend?</b> Are there <i>curvature circuits</i>, small sets of blocks that bend each other's bends?</li>
+<li><b>Is it universal?</b> So far we have four Qwen models and three looped models. Llama, Gemma and OLMo are next.</li>
+<li><b>Can the bend choose the push?</b> Q already predicts how hard a swap has to push. Can one derivative pass also pick the layer and the dose, or find steering directions that linear methods miss?</li>
+<li><b>A re-linearised lens.</b> Take J at the pushed point rather than the starting point, and see how far a chain of straight lines can follow the curve.</li>
+</ul>
+<p>I am a master's student, and I did this work independently, in my own time. If you work on lenses, steering or circuits and want to try the Q-lens on your model, or if you spot a mistake, please write to me.</p>
+<p class="contact">Contact: <code>sohampadia10@gmail.com</code> · <code>padia.so@northeastern.edu</code></p>
+
+<details class="methods">
+<summary>Methods and limitations</summary>
+<ul>
+<li><b>Models.</b> Qwen3-8B, Qwen3-14B, Qwen3-32B, Qwen3.8-27B; the looped models Ouro-1.4B, Ouro-2.6B and Huginn-3.5B.</li>
+<li><b>Pushes.</b> Random directions, and directions taken from centred hidden states of other contexts. Each is scaled to α·ρ, where ρ is the mean hidden-state length at that layer and α is 5%, 10%, 20% or 40%. The push is added at every position.</li>
+<li><b>Exactness.</b> J and Q come from nested forward-mode differentiation. Every per-piece split is checked to add up to Q within 1%. For Qwen3.8-27B, all 896 cases pass in full fp32. The Qwen3-8B split (TF32, 54 of 896 cases miss 1%) and the third-order run are being redone in fp32.</li>
+<li><b>Statistics.</b> 8 contexts × 8 directions per setting, medians, and 95% intervals from a two-way bootstrap over contexts and directions (2,000 resamples).</li>
+<li><b>Concept swaps.</b> Qwen3.8-27B only. Two-hop prompts: 8 countries × capital, language and continent, clued without naming the country; 147 of 154 ordered pairs, kept where the model answers correctly. One-hop: the J-lens paper's 192 trials (animals, countries, months, numbers). Word directions come from a J-lens fitted on 96 prompts. A single-layer swap exchanges two words' lens coordinates at every position, scaled by λ. A band swap sets them, at every band layer, to the swapped values from the clean pass. Success means the new answer becomes the top prediction. The best layer or band is picked by 2-fold cross-validation. Total push is Σ<sub>l</sub> |Δ<sub>l</sub>| / |h<sub>l</sub>| over the layers pushed. Reading used our 48 two-hop prompts and 93 multi-hop items from the J-lens evaluation set; the per-item layer scan is scored against a control intermediate.</li>
+<li><b>Limits.</b> The models are mostly one family (Qwen). There are 8 contexts per setting. Except in the swaps, readouts are of the last hidden state, not of token probabilities. The swap results are one model and one lens. The third-order claim holds only inside the series' convergence range.</li>
+</ul>
+</details>
+
+<h2 id="qa" style="font-size:28px">Questions people asked</h2>
+<p>From presenting this at the Bau Lab plotathon.</p>
+<div class="qalist">
+<details class="qa"><summary>So should we use a J + Q lens instead of the logit lens?</summary><p>For predicting what a push or a patch will do in middle and late layers, yes. As a lens that reads out tokens, no: adding Q made the token readout worse in 5 of 6 settings.</p></details>
+<details class="qa"><summary>How big is a push, and what is ρ?</summary><p>ρ is the typical length of the hidden state at that layer. Pushes are 5–40% of it, which makes layers comparable, because hidden states grow with depth. Real steering often uses 20–40%, and there even J + Q starts to miss.</p></details>
+<details class="qa"><summary>Isn’t it obvious that a sum over 55 blocks is spread out?</summary><p>No. A sum over many blocks could easily be dominated by one or two of them, the way a few attention heads dominate many circuits. Here the biggest block is 15% and 50 of 55 are needed. And the cancellation means the terms are large and opposing, not small and similar.</p></details>
+<details class="qa"><summary>So each layer doesn’t matter?</summary><p>Each layer matters a lot: each block’s term is sizeable on its own. What no layer does is decide the net bend by itself. The net comes from many large terms mostly cancelling.</p></details>
+<details class="qa"><summary>How exact is exact? Could rounding cause this?</summary><p>The split is an identity of the chain rule, not a fit: the 220 per-piece terms add up to the directly computed Q, and Q matches finite differences. The first 27B run used TF32, and in early layers rounding times the cancellation pushed about half the cases past the 1% check. Rerun in full fp32, every case passes, and the picture did not change. The third-order split passes a looser check (within 2.5%), and its fp32 rerun is under way.</p></details>
+<details class="qa"><summary>Why not just use finite differences?</summary><p>We use them as the check. Finite differences need a step that is neither too big (the formula’s own error) nor too small (rounding error), and that window is narrow. Nested jvp is exact.</p></details>
+<details class="qa"><summary>Is this only Qwen?</summary><p>The per-block rate is, so far. The looped models are the only non-Qwen family, and they differ. Llama, Gemma and OLMo are next.</p></details>
+<details class="qa"><summary>Why is everything linearly separable after the middle layers?</summary><p>My question for the room, with some candidate answers. The readout is one linear map and a softmax, so anything that affects the next token has to become linearly readable before the end (image networks with a linear head show the same rise in probe accuracy with depth). Blocks write into the residual stream by addition, so sums are the cheapest features to read. And in our data, few blocks are left to bend things after the middle. Counterpoints: some features are circles, Q finds binding terms at late layers, and looped models don’t compound the same way. Whether it is a limitation (the softmax bottleneck, late layers that mostly reformat) is open.</p></details>
+</div>
+
+<details class="deep">
+<summary>Glossary</summary>
+<dl class="gloss">
+<dt>Hidden state, h</dt><dd>The list of numbers one block passes to the next (the residual stream).</dd>
+<dt>Block, piece</dt><dd>A block is one transformer layer: norm, attention, norm, MLP, each with a residual add. Its four nonlinear parts are its pieces; the adds bend nothing.</dd>
+<dt>Push</dt><dd>A small change to the hidden state after one block, measured as a fraction of ρ.</dd>
+<dt>J, the Jacobian</dt><dd>All first derivatives of the output with respect to the hidden state: the straight line.</dd>
+<dt>Q, the bend</dt><dd>All second derivatives, one Hessian per output: how far the response departs from the straight line.</dd>
+<dt>T</dt><dd>The third-order term, the first in which two pieces act together.</dd>
+<dt>Cancellation</dt><dd>The summed lengths of the per-block terms divided by the length of their sum. 1 means they all agree.</dd>
+<dt>J-lens</dt><dd>Reads a layer through the Jacobian from that layer to the output [1].</dd>
+<dt>Taylor radius</dt><dd>The largest push for which an approximation stays within 10% of the truth.</dd>
+<dt>jvp</dt><dd>Jacobian-vector product: forward-mode differentiation that returns Jδ for one direction.</dd>
+<dt>Looped model</dt><dd>A model that runs the same blocks several times (Ouro, Huginn) instead of stacking new ones.</dd>
+</dl>
+</details>
+
+<h2 style="font-size:28px">References</h2>
+<ol class="refs">
+<li>Anthropic (2026). A global workspace in language models, which introduces the Jacobian lens (J-lens). <a href="https://transformer-circuits.pub/2026/workspace">transformer-circuits.pub/2026/workspace</a></li>
+<li>nostalgebraist (2020). Interpreting GPT: the logit lens. LessWrong.</li>
+<li>Belrose et al. (2023). Eliciting latent predictions from transformers with the tuned lens. arXiv:2303.08112.</li>
+<li>Engels et al. (2024). Not all language model features are linear. arXiv:2405.14860.</li>
+<li>Park, Choe and Veitch (2023). The linear representation hypothesis and the geometry of large language models. arXiv:2311.03658.</li>
+<li>Turner et al. (2023). Steering language models with activation engineering. arXiv:2308.10248.</li>
+<li>Bettencourt, Johnson and Duvenaud (2019). Taylor-mode automatic differentiation for higher-order derivatives in JAX.</li>
+<li>Zhu et al. (2025). Scaling latent reasoning via looped language models (Ouro). arXiv:2510.25741.</li>
+<li>Geiping et al. (2025). Scaling up test-time compute with latent reasoning: a recurrent depth approach (Huginn). arXiv:2502.05171.</li>
+</ol>
+
+<footer>
+<p><b>Acknowledgements.</b> The authors acknowledge the MGHPCC AI Computing Resource (AICR), with support from the Commonwealth of Massachusetts and the AICR participating institutions, for providing AI and high-performance computing resources used in the results reported in this publication. This work was done independently, outside any course or job.</p>
+<p class="muted">Draft. The tiny models on this page are toys built for intuition. Every real-model number comes from the paper's analysis scripts.</p>
+</footer>
+</main>
+<script>
+// ---------- pure maths for the toys (no DOM; tested headless) ----------
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function gauss(r) { let u = 0; while (u === 0) u = r(); const v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+// 1-D stack: x <- x + a_i*tanh(w*x + b_i). jet() returns [F, J, Q] with F(x+e) ~ F + J e + Q e^2/2.
+const Line1D = {
+  NB: 24, w: 1.25, x0: 0.3, bs: null, as: null,
+  init(seed) {
+    const r = mulberry32(seed); this.bs = []; this.as = [];
+    for (let i = 0; i < this.NB; i++) { this.bs.push((r() * 2 - 1) * 1.4); this.as.push((r() < 0.5 ? -1 : 1) * 0.5 * (0.6 + 0.4 * r())); }
+  },
+  F(x, k) { let h = x; for (let i = 0; i < k; i++) h = h + this.as[i] * Math.tanh(this.w * h + this.bs[i]); return h; },
+  jet(x, k) {
+    let h = x, d = 1, dd = 0;
+    for (let i = 0; i < k; i++) {
+      const a = this.as[i], s = Math.tanh(this.w * h + this.bs[i]), s1 = 1 - s * s, s2 = -2 * s * s1;
+      const du = this.w * d, ddu = this.w * dd;
+      h = h + a * s; dd = dd + a * (s2 * du * du + s1 * ddu); d = d + a * s1 * du;
+    }
+    return [h, d, dd];
+  }
+};
+
+// Two-number residual stream, NB blocks of M tanh neurons, six-word readout.
+// Block: h <- h + C * B (tanh(g A h + b) - tanh(b)) / g     (g = bendiness; g -> 0 is a linear block)
+const Toy = {
+  M: 8, NB: 12, C: 0.5, BETA: 5, g: 1.2,
+  WORDS: ['sunny', 'windy', 'rainy', 'stormy', 'snowy', 'foggy'],
+  U: null, blocks: null, emb: [0.9, 0.35], scale: 1,
+  init(seed) {
+    const r = mulberry32(1000 + seed), M = this.M;
+    this.blocks = [];
+    for (let i = 0; i < this.NB; i++) {
+      const A = [], b = [], B = [[], []];
+      for (let j = 0; j < M; j++) { A.push([gauss(r), gauss(r)]); b.push(gauss(r) * 0.7); }
+      for (let d = 0; d < 2; d++) for (let j = 0; j < M; j++) B[d].push(gauss(r) / Math.sqrt(M));
+      this.blocks.push({ A, b, B });
+    }
+    this.U = this.WORDS.map((_, i) => { const t = Math.PI / 2 - i * Math.PI / 3; return [Math.cos(t), Math.sin(t)]; });
+    this.rescale();
+  },
+  rescale() { const o = this.run(0, this.emb.slice()); this.scale = Math.hypot(o[0], o[1]) || 1; },
+  step(bi, h) {
+    const B = this.blocks[bi], g = this.g, n = [h[0], h[1]];
+    for (let j = 0; j < this.M; j++) {
+      const v = B.A[j][0] * h[0] + B.A[j][1] * h[1], tb = Math.tanh(B.b[j]);
+      const val = g > 1e-6 ? (Math.tanh(g * v + B.b[j]) - tb) / g : (1 - tb * tb) * v;
+      n[0] += this.C * B.B[0][j] * val; n[1] += this.C * B.B[1][j] * val;
+    }
+    return n;
+  },
+  // one block with exact jets: value, tangent (J), second-order (Q); also this block's own bend and its Jacobian
+  stepJet(bi, h, hd, hdd) {
+    const B = this.blocks[bi], g = this.g, C = this.C;
+    const n = [h[0], h[1]], nd = [hd[0], hd[1]], ndd = [hdd[0], hdd[1]], own = [0, 0];
+    const Jb = [[1, 0], [0, 1]];
+    for (let j = 0; j < this.M; j++) {
+      const a0 = B.A[j][0], a1 = B.A[j][1];
+      const v = a0 * h[0] + a1 * h[1], vd = a0 * hd[0] + a1 * hd[1], vdd = a0 * hdd[0] + a1 * hdd[1];
+      const tb = Math.tanh(B.b[j]), t = Math.tanh(g * v + B.b[j]), s1 = 1 - t * t, s2 = -2 * t * s1;
+      const val = g > 1e-6 ? (t - tb) / g : (1 - tb * tb) * v;
+      const o2 = g * s2 * vd * vd;
+      for (let d = 0; d < 2; d++) {
+        const w = C * B.B[d][j];
+        n[d] += w * val; nd[d] += w * s1 * vd; ndd[d] += w * (o2 + s1 * vdd); own[d] += w * o2;
+        Jb[d][0] += w * s1 * a0; Jb[d][1] += w * s1 * a1;
+      }
+    }
+    return { h: n, hd: nd, hdd: ndd, own, Jb };
+  },
+  stateAt(p) { let h = this.emb.slice(); for (let b = 0; b < p; b++) h = this.step(b, h); return h; },
+  run(p, h) { for (let b = p; b < this.NB; b++) h = this.step(b, h); return h; },
+  // push delta (absolute) enters before block p. Returns base output, J d, Q(d,d), actual change, per-block bends.
+  read(p, delta, withChain) {
+    const hp = this.stateAt(p);
+    let h = hp.slice(), hd = delta.slice(), hdd = [0, 0];
+    const owns = [], Js = [];
+    for (let b = p; b < this.NB; b++) {
+      const r = this.stepJet(b, h, hd, hdd);
+      if (withChain) { owns.push(r.own); Js.push(r.Jb); }
+      h = r.h; hd = r.hd; hdd = r.hdd;
+    }
+    const pushed = this.run(p, [hp[0] + delta[0], hp[1] + delta[1]]);
+    const out = { hp, base: h, J: hd, Q: hdd, act: [pushed[0] - h[0], pushed[1] - h[1]] };
+    if (withChain) {   // c_b = J_{b+1 -> out} (own bend of block b); they sum to Q exactly
+      const n = owns.length, chain = new Array(n);
+      let P = [[1, 0], [0, 1]];
+      for (let i = n - 1; i >= 0; i--) {
+        const o = owns[i];
+        chain[i] = [P[0][0] * o[0] + P[0][1] * o[1], P[1][0] * o[0] + P[1][1] * o[1]];
+        const Jb = Js[i];
+        P = [[P[0][0] * Jb[0][0] + P[0][1] * Jb[1][0], P[0][0] * Jb[0][1] + P[0][1] * Jb[1][1]],
+             [P[1][0] * Jb[0][0] + P[1][1] * Jb[1][0], P[1][0] * Jb[0][1] + P[1][1] * Jb[1][1]]];
+      }
+      out.chain = chain;
+    }
+    return out;
+  },
+  logits(h) { return this.U.map(u => this.BETA * (u[0] * h[0] + u[1] * h[1]) / this.scale); },
+  probs(h) { const z = this.logits(h), m = Math.max.apply(null, z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b, 0); return e.map(v => v / s); },
+  top(h) { const z = this.logits(h); let k = 0; for (let i = 1; i < z.length; i++) if (z[i] > z[k]) k = i; return k; },
+  // relative errors of the straight line and of line + bend, for a relative push (fraction of |h_p|)
+  errs(p, rel) {
+    const hp = this.stateAt(p), L = Math.hypot(hp[0], hp[1]);
+    const r = this.read(p, [rel[0] * L, rel[1] * L]);
+    const an = Math.hypot(r.act[0], r.act[1]) || 1e-30;
+    const eJ = Math.hypot(r.act[0] - r.J[0], r.act[1] - r.J[1]) / an;
+    const eQ = Math.hypot(r.act[0] - r.J[0] - r.Q[0] / 2, r.act[1] - r.J[1] - r.Q[1] / 2) / an;
+    return [eJ, eQ, r];
+  },
+  // largest push size (along unit direction u) up to which each reading stays within tol
+  trust(p, u, tol) {
+    let tJ = null, tQ = null;
+    for (let i = 1; i <= 150; i++) {
+      const t = i / 100, e = this.errs(p, [u[0] * t, u[1] * t]);
+      if (tJ === null && e[0] > tol) tJ = (i - 1) / 100;
+      if (tQ === null && e[1] > tol) tQ = (i - 1) / 100;
+      if (tJ !== null && tQ !== null) break;
+    }
+    return [tJ === null ? 1.5 : tJ, tQ === null ? 1.5 : tQ];
+  },
+  // smallest push where the J-lens names the wrong top word and J + Q names the right one
+  findFlip(p) {
+    const hp = this.stateAt(p), L = Math.hypot(hp[0], hp[1]);
+    for (let ri = 2; ri <= 20; ri++) {
+      const rr = ri * 0.05;
+      for (let ai = 0; ai < 72; ai++) {
+        const th = ai * Math.PI / 36, rel = [rr * Math.cos(th), rr * Math.sin(th)];
+        const r = this.read(p, [rel[0] * L, rel[1] * L]);
+        const act = [r.base[0] + r.act[0], r.base[1] + r.act[1]];
+        const lj = [r.base[0] + r.J[0], r.base[1] + r.J[1]];
+        const lq = [lj[0] + r.Q[0] / 2, lj[1] + r.Q[1] / 2];
+        const ta = this.top(act), an = Math.hypot(r.act[0], r.act[1]) || 1e-30;
+        const eJ = Math.hypot(act[0] - lj[0], act[1] - lj[1]) / an;
+        // not a coin-flip at a sector boundary: the model is confident, and the J-lens is clearly off
+        if (this.top(lj) !== ta && this.top(lq) === ta && ta !== this.top(r.base) && eJ > 0.15 && this.probs(act)[ta] > 0.5) return rel;
+      }
+    }
+    return null;
+  }
+};
+
+// two quadratics: g(f(x)) with f = x + a x^2, g = y + b y^2
+function twoQuad(a, b, x) { const y = x + a * x * x; return y + b * y * y; }
+
+</script>
+<script>
+const DATA = {"e2":{"Qwen3-8B":{"nl":36,"alphas":[0.05,0.1,0.2,0.4],"src":{"4":{"k":31,"iso":{"lin":[[0.1434,0.0832,0.2505],[0.2715,0.1634,0.4333],[0.5215,0.3473,0.7184],[0.7463,0.5842,0.996]],"quad":[[0.0278,0.0089,0.1424],[0.1061,0.0339,0.372],[0.3515,0.1429,1.0381],[0.7993,0.4065,2.1019]]},"data":{"lin":[[0.1406,0.0929,0.1876],[0.2592,0.1797,0.3704],[0.4711,0.3728,0.5724],[0.7983,0.6538,0.888]],"quad":[[0.0353,0.013,0.0961],[0.128,0.0493,0.3423],[0.3843,0.2206,0.6213],[0.7284,0.6387,1.0699]]}},"9":{"k":26,"iso":{"lin":[[0.1286,0.1016,0.1796],[0.2772,0.2,0.3414],[0.4894,0.377,0.5902],[0.7401,0.5976,0.8942]],"quad":[[0.0182,0.0088,0.0496],[0.0685,0.0344,0.1817],[0.2488,0.1145,0.5239],[0.5976,0.3851,1.086]]},"data":{"lin":[[0.1108,0.0801,0.1642],[0.2208,0.1634,0.3022],[0.394,0.3171,0.4799],[0.6728,0.5711,0.747]],"quad":[[0.0196,0.0093,0.0598],[0.0793,0.0342,0.1814],[0.2551,0.1449,0.4318],[0.5965,0.4657,0.8559]]}},"14":{"k":21,"iso":{"lin":[[0.0998,0.0863,0.1275],[0.1963,0.1699,0.2439],[0.378,0.3218,0.4321],[0.6773,0.5583,0.7617]],"quad":[[0.012,0.0074,0.0208],[0.0454,0.0297,0.0792],[0.1614,0.1044,0.2274],[0.4944,0.3546,0.5831]]},"data":{"lin":[[0.0753,0.0567,0.0965],[0.1554,0.1147,0.194],[0.2935,0.2356,0.384],[0.5982,0.4851,0.6714]],"quad":[[0.0094,0.0051,0.0147],[0.0391,0.0202,0.0609],[0.1368,0.0831,0.2118],[0.4325,0.3169,0.5721]]}},"18":{"k":17,"iso":{"lin":[[0.073,0.061,0.0892],[0.1436,0.1206,0.1746],[0.275,0.239,0.3254],[0.5104,0.4535,0.579]],"quad":[[0.0064,0.005,0.0078],[0.0247,0.019,0.0296],[0.0879,0.075,0.1084],[0.3098,0.2389,0.3484]]},"data":{"lin":[[0.0645,0.0541,0.0794],[0.131,0.1088,0.1627],[0.2688,0.225,0.317],[0.5626,0.4788,0.6408]],"quad":[[0.0066,0.0051,0.0087],[0.026,0.0203,0.036],[0.1067,0.0766,0.1387],[0.368,0.2903,0.5221]]}},"22":{"k":13,"iso":{"lin":[[0.0518,0.0494,0.0563],[0.1022,0.0974,0.1097],[0.2004,0.1919,0.2127],[0.3766,0.3579,0.4014]],"quad":[[0.0032,0.0025,0.004],[0.0124,0.0097,0.0156],[0.0462,0.0377,0.0622],[0.1664,0.141,0.2009]]},"data":{"lin":[[0.0548,0.0469,0.0627],[0.1127,0.0969,0.125],[0.2326,0.2067,0.2614],[0.4869,0.4507,0.5934]],"quad":[[0.0041,0.0032,0.0056],[0.0168,0.0132,0.0244],[0.0693,0.0569,0.1095],[0.2746,0.2141,0.4375]]}},"27":{"k":8,"iso":{"lin":[[0.0383,0.0337,0.0477],[0.0768,0.0671,0.0976],[0.1518,0.1335,0.1794],[0.2909,0.2562,0.345]],"quad":[[0.002,0.0016,0.0029],[0.0077,0.0061,0.0132],[0.0307,0.0235,0.0431],[0.1153,0.0866,0.1503]]},"data":{"lin":[[0.0519,0.0438,0.0613],[0.1088,0.0918,0.1277],[0.2309,0.1904,0.2629],[0.4523,0.329,0.5485]],"quad":[[0.005,0.003,0.0066],[0.0206,0.0126,0.0278],[0.0862,0.0555,0.1136],[0.305,0.1916,0.4629]]}},"32":{"k":3,"iso":{"lin":[[0.0247,0.0226,0.029],[0.0497,0.0453,0.0579],[0.1004,0.0902,0.1157],[0.2016,0.1813,0.2247]],"quad":[[0.0016,0.0013,0.0021],[0.0064,0.0051,0.0082],[0.0257,0.0201,0.0317],[0.0983,0.0752,0.1156]]},"data":{"lin":[[0.0393,0.0291,0.0534],[0.0765,0.0575,0.1087],[0.1392,0.1099,0.2209],[0.251,0.21,0.3925]],"quad":[[0.004,0.0029,0.0066],[0.0167,0.0117,0.0235],[0.066,0.047,0.0927],[0.2327,0.1726,0.2858]]}}}},"Qwen3-14B":{"nl":40,"alphas":[0.05,0.1,0.2,0.4],"src":{"5":{"k":34,"iso":{"lin":[[0.1579,0.1167,0.2061],[0.302,0.2297,0.3832],[0.54,0.4396,0.6618],[0.7878,0.7023,0.8903]],"quad":[[0.0531,0.0328,0.0986],[0.1868,0.1162,0.3428],[0.538,0.3568,0.8278],[1.0747,0.8415,1.8402]]},"data":{"lin":[[0.197,0.132,0.242],[0.3581,0.243,0.4391],[0.555,0.4352,0.7069],[0.8665,0.7407,0.9821]],"quad":[[0.0829,0.0431,0.1523],[0.2738,0.1302,0.5001],[0.6139,0.3543,0.9771],[0.9239,0.7998,1.4832]]}},"10":{"k":29,"iso":{"lin":[[0.1472,0.1159,0.1798],[0.2677,0.2149,0.3218],[0.4659,0.3971,0.5386],[0.7058,0.6267,0.8036]],"quad":[[0.0383,0.0286,0.0663],[0.139,0.0861,0.2237],[0.418,0.2611,0.5943],[0.8648,0.683,1.273]]},"data":{"lin":[[0.1585,0.1147,0.1934],[0.2755,0.2265,0.3443],[0.4734,0.417,0.5386],[0.7505,0.6823,0.8386]],"quad":[[0.0636,0.0333,0.1327],[0.2113,0.1106,0.3833],[0.5398,0.3076,0.762],[0.9217,0.7543,1.4178]]}},"15":{"k":24,"iso":{"lin":[[0.0826,0.0694,0.1109],[0.1624,0.1391,0.2019],[0.3303,0.2748,0.3815],[0.5927,0.5197,0.6505]],"quad":[[0.0124,0.0088,0.0269],[0.0459,0.031,0.1489],[0.1522,0.1161,0.371],[0.4493,0.3567,0.7572]]},"data":{"lin":[[0.0743,0.0632,0.1061],[0.1527,0.1212,0.2032],[0.2881,0.2516,0.3609],[0.5868,0.4678,0.7244]],"quad":[[0.0148,0.0095,0.0499],[0.0576,0.0359,0.1534],[0.1667,0.125,0.3309],[0.4861,0.3577,0.7247]]}},"20":{"k":19,"iso":{"lin":[[0.0732,0.0649,0.0906],[0.1455,0.129,0.1848],[0.2773,0.2514,0.3558],[0.5165,0.4597,0.6168]],"quad":[[0.0069,0.006,0.0087],[0.0269,0.0231,0.0322],[0.1032,0.0836,0.1144],[0.3193,0.2853,0.3539]]},"data":{"lin":[[0.0541,0.0459,0.069],[0.1104,0.0922,0.1373],[0.2357,0.1992,0.2958],[0.519,0.4263,0.6707]],"quad":[[0.0052,0.004,0.0073],[0.0206,0.0164,0.0297],[0.082,0.066,0.1364],[0.3274,0.2623,0.5256]]}},"25":{"k":14,"iso":{"lin":[[0.0478,0.0435,0.0531],[0.0963,0.0869,0.105],[0.1917,0.1713,0.2102],[0.3702,0.3334,0.4131]],"quad":[[0.0032,0.0027,0.0036],[0.0125,0.0104,0.0139],[0.048,0.0405,0.0549],[0.171,0.148,0.2001]]},"data":{"lin":[[0.0525,0.0426,0.0613],[0.1063,0.0883,0.1304],[0.2326,0.1887,0.2946],[0.5106,0.4304,0.6041]],"quad":[[0.004,0.0032,0.0052],[0.0172,0.0131,0.0222],[0.0748,0.0565,0.1065],[0.3178,0.2196,0.4613]]}},"30":{"k":9,"iso":{"lin":[[0.0397,0.0315,0.0455],[0.079,0.0631,0.0907],[0.1553,0.1267,0.1756],[0.2875,0.2465,0.3237]],"quad":[[0.0021,0.0016,0.0025],[0.0084,0.0064,0.0103],[0.0327,0.0256,0.0394],[0.1195,0.1,0.1562]]},"data":{"lin":[[0.0585,0.0492,0.0691],[0.1238,0.0965,0.1502],[0.271,0.194,0.3129],[0.4828,0.3542,0.5869]],"quad":[[0.0061,0.0035,0.008],[0.0265,0.0132,0.0326],[0.1071,0.0552,0.1329],[0.348,0.1941,0.4728]]}},"35":{"k":4,"iso":{"lin":[[0.0272,0.0233,0.0358],[0.0546,0.0464,0.0713],[0.1072,0.0932,0.1396],[0.2081,0.1799,0.2581]],"quad":[[0.0016,0.0013,0.0019],[0.0062,0.0051,0.0075],[0.0242,0.0197,0.0296],[0.0933,0.0762,0.1139]]},"data":{"lin":[[0.0497,0.0392,0.0901],[0.1036,0.0814,0.1827],[0.2117,0.1705,0.3043],[0.3801,0.3073,0.4807]],"quad":[[0.0054,0.0035,0.0145],[0.0214,0.0138,0.0501],[0.0817,0.0555,0.135],[0.2634,0.208,0.3583]]}}}},"Qwen3-32B":{"nl":64,"alphas":[0.05,0.1,0.2,0.4],"src":{"8":{"k":55,"iso":{"lin":[[0.3886,0.1827,0.7149],[0.6201,0.3561,1.0184],[0.8904,0.6265,1.3909],[1.1454,0.8881,1.7875]],"quad":[[0.236,0.0359,0.8667],[0.6903,0.1548,2.2303],[1.6833,0.4604,5.6685],[3.7062,1.0674,12.7007]]},"data":{"lin":[[0.3852,0.1802,0.715],[0.6208,0.3265,1.0241],[0.8453,0.5144,1.1625],[0.9925,0.8785,1.1911]],"quad":[[0.2284,0.0478,1.024],[0.6622,0.1851,2.4239],[1.4193,0.4874,5.1932],[2.0811,1.04,7.241]]}},"16":{"k":47,"iso":{"lin":[[0.365,0.1753,0.753],[0.6067,0.3284,1.0438],[0.881,0.5299,1.2359],[1.0362,0.8132,1.6338]],"quad":[[0.2942,0.0607,0.9688],[0.9071,0.2015,2.4762],[1.9782,0.5754,5.6837],[4.366,1.2757,12.8502]]},"data":{"lin":[[0.3794,0.1675,0.6724],[0.5686,0.2707,0.9811],[0.6915,0.4605,1.2032],[0.9146,0.6691,1.3752]],"quad":[[0.2794,0.0694,0.8229],[0.7274,0.212,2.1695],[1.4739,0.514,4.892],[2.46,1.0849,9.1195]]}},"24":{"k":39,"iso":{"lin":[[0.1437,0.0998,0.3335],[0.2807,0.1908,0.629],[0.4748,0.3558,0.8868],[0.75,0.5768,1.0851]],"quad":[[0.0461,0.0183,0.2502],[0.1624,0.0659,0.6569],[0.4624,0.2155,1.8395],[1.0673,0.5989,4.2526]]},"data":{"lin":[[0.1743,0.0937,0.3131],[0.2978,0.1702,0.5227],[0.5051,0.3107,0.66],[0.7382,0.5899,0.8611]],"quad":[[0.0957,0.0192,0.2073],[0.237,0.0708,0.6372],[0.6753,0.2147,1.246],[1.1317,0.636,2.4951]]}},"32":{"k":31,"iso":{"lin":[[0.1067,0.0814,0.1636],[0.2078,0.1596,0.2719],[0.3755,0.3051,0.4704],[0.6263,0.5351,0.7072]],"quad":[[0.0203,0.0128,0.0794],[0.0733,0.0497,0.2273],[0.2232,0.1563,0.489],[0.6364,0.4184,1.0451]]},"data":{"lin":[[0.0926,0.072,0.1293],[0.184,0.1431,0.24],[0.329,0.2745,0.4471],[0.5925,0.4579,0.6946]],"quad":[[0.0269,0.0104,0.054],[0.095,0.0399,0.1458],[0.2913,0.1477,0.409],[0.5802,0.4442,0.8495]]}},"40":{"k":23,"iso":{"lin":[[0.0824,0.0713,0.107],[0.1651,0.1435,0.2106],[0.3246,0.2733,0.3877],[0.5625,0.5057,0.6498]],"quad":[[0.0115,0.009,0.0292],[0.0431,0.0319,0.103],[0.1561,0.1204,0.2888],[0.4625,0.3782,0.6748]]},"data":{"lin":[[0.0593,0.0499,0.0838],[0.1229,0.1005,0.1656],[0.2448,0.2049,0.3029],[0.4744,0.403,0.5859]],"quad":[[0.0087,0.0066,0.0259],[0.0316,0.0238,0.085],[0.1133,0.0863,0.2585],[0.406,0.2768,0.5941]]}},"48":{"k":15,"iso":{"lin":[[0.0618,0.0561,0.0687],[0.1234,0.1114,0.1348],[0.2454,0.2205,0.2628],[0.4563,0.4228,0.5214]],"quad":[[0.0051,0.0042,0.0058],[0.0198,0.0152,0.0225],[0.0758,0.0583,0.0847],[0.2536,0.1942,0.2768]]},"data":{"lin":[[0.0561,0.0488,0.0652],[0.1155,0.1007,0.1336],[0.2468,0.2209,0.2882],[0.5632,0.4834,0.6497]],"quad":[[0.0052,0.0041,0.0061],[0.021,0.0173,0.0254],[0.0884,0.072,0.1097],[0.3498,0.2738,0.4925]]}},"56":{"k":7,"iso":{"lin":[[0.0343,0.0284,0.0404],[0.068,0.0567,0.0812],[0.1334,0.1098,0.1543],[0.2572,0.2042,0.2859]],"quad":[[0.0024,0.0018,0.0032],[0.0095,0.007,0.0114],[0.0358,0.0271,0.0426],[0.1238,0.0962,0.1481]]},"data":{"lin":[[0.0587,0.0481,0.074],[0.1226,0.0975,0.1646],[0.2612,0.1998,0.3234],[0.4539,0.4016,0.5538]],"quad":[[0.0062,0.0041,0.0082],[0.0254,0.0165,0.0361],[0.098,0.0644,0.1386],[0.2919,0.2026,0.3574]]}}}},"Qwen3.8-27B":{"nl":64,"alphas":[0.05,0.1,0.2,0.4],"src":{"8":{"k":55,"iso":{"lin":[[0.3931,0.2763,1.2516],[0.6855,0.5204,1.5934],[0.9627,0.844,2.2381],[1.1504,0.9693,2.2555]],"quad":[[0.3371,0.144,2.7749],[0.7549,0.4692,7.8972],[1.5064,1.0215,21.2037],[2.9639,1.8964,47.0245]]},"data":{"lin":[[0.5506,0.3313,2.3216],[0.7269,0.5869,3.3357],[0.9415,0.8358,2.9335],[0.9917,0.9806,1.1754]],"quad":[[0.5999,0.2398,11.6612],[1.2986,0.5599,29.5277],[1.9173,1.0103,47.7811],[1.2356,1.0147,32.0375]]}},"16":{"k":47,"iso":{"lin":[[0.3117,0.1916,1.2046],[0.5547,0.3624,1.8701],[0.7529,0.5915,2.2569],[0.9889,0.8512,2.3428]],"quad":[[0.213,0.0777,3.0725],[0.5128,0.269,9.8772],[1.1497,0.6032,24.7447],[2.4791,1.2745,46.5716]]},"data":{"lin":[[0.3936,0.2195,1.5827],[0.5809,0.4107,1.948],[0.7738,0.6579,1.7977],[0.9766,0.9409,1.0924]],"quad":[[0.4189,0.1068,5.081],[0.8927,0.3612,11.1807],[1.6344,0.7736,20.5992],[1.4584,0.9997,15.7308]]}},"24":{"k":39,"iso":{"lin":[[0.1446,0.0975,0.8268],[0.3284,0.1861,1.2332],[0.4884,0.3507,1.289],[0.7256,0.6016,1.6134]],"quad":[[0.061,0.0177,1.3496],[0.212,0.0669,3.6944],[0.4773,0.2229,8.5754],[1.058,0.597,19.4896]]},"data":{"lin":[[0.1477,0.0901,0.8531],[0.2732,0.1822,0.9949],[0.4716,0.3585,1.2947],[0.7899,0.6945,1.2281]],"quad":[[0.0616,0.0164,1.3254],[0.1852,0.0611,3.3727],[0.4584,0.2136,7.1443],[0.8596,0.6423,11.0872]]}},"32":{"k":31,"iso":{"lin":[[0.1009,0.073,0.3574],[0.1993,0.1424,0.5424],[0.3715,0.2721,0.6365],[0.6074,0.4981,0.7473]],"quad":[[0.0208,0.0078,0.2613],[0.0786,0.0308,0.5971],[0.3005,0.1173,1.3133],[0.6063,0.358,2.7547]]},"data":{"lin":[[0.0958,0.068,0.5457],[0.1837,0.1382,0.5549],[0.3446,0.2869,0.631],[0.7031,0.5748,0.8447]],"quad":[[0.0287,0.0095,0.5693],[0.0974,0.0377,1.3886],[0.2533,0.1409,2.7363],[0.7411,0.5022,4.5905]]}},"40":{"k":23,"iso":{"lin":[[0.0651,0.053,0.257],[0.1252,0.1056,0.4105],[0.2505,0.2147,0.5192],[0.4557,0.3832,0.6275]],"quad":[[0.0062,0.0039,0.2316],[0.0278,0.0154,0.4032],[0.1089,0.0589,0.9921],[0.2706,0.2054,1.9554]]},"data":{"lin":[[0.0613,0.0498,0.346],[0.1211,0.1026,0.2908],[0.2604,0.2139,0.3688],[0.5102,0.4353,0.7029]],"quad":[[0.0078,0.0044,0.2797],[0.0315,0.0181,0.4905],[0.1444,0.0766,0.9257],[0.4924,0.2711,1.5227]]}},"48":{"k":15,"iso":{"lin":[[0.0406,0.0367,0.0541],[0.0805,0.0735,0.1042],[0.1585,0.1463,0.2033],[0.3055,0.2828,0.3718]],"quad":[[0.0022,0.002,0.0105],[0.0086,0.0078,0.0268],[0.0335,0.0306,0.0917],[0.1242,0.1136,0.2711]]},"data":{"lin":[[0.0526,0.0471,0.077],[0.1068,0.0966,0.1538],[0.2223,0.2083,0.2921],[0.4986,0.4512,0.64]],"quad":[[0.0047,0.0037,0.0126],[0.0188,0.0157,0.0464],[0.0805,0.0655,0.1841],[0.3377,0.2461,0.6363]]}},"56":{"k":7,"iso":{"lin":[[0.0279,0.025,0.0415],[0.0556,0.0497,0.0821],[0.1091,0.0991,0.1433],[0.2059,0.1927,0.2319]],"quad":[[0.0016,0.0013,0.0056],[0.006,0.0051,0.0229],[0.0234,0.0199,0.0843],[0.0874,0.0732,0.2237]]},"data":{"lin":[[0.0461,0.0377,0.0685],[0.0948,0.0787,0.1267],[0.1782,0.157,0.2217],[0.3657,0.2836,0.4442]],"quad":[[0.0037,0.0027,0.0115],[0.0159,0.0109,0.0608],[0.0649,0.0436,0.1354],[0.2604,0.1704,0.4055]]}}}}},"e3":{"models":["Qwen3-8B","Qwen3-14B","Qwen3-32B","Qwen3.8-27B","Ouro-1.4B","Ouro-2.6B","Huginn-3.5B"],"pts":[[0,"4",0,1,0.8933],[0,"4",0,2,1.2421],[0,"4",0,4,1.6448],[0,"4",0,8,2.3228],[0,"4",0,16,3.2082],[0,"4",0,24,4.5705],[0,"4",0,31,5.725],[0,"9",0,1,1.4179],[0,"9",0,2,1.8733],[0,"9",0,4,2.3709],[0,"9",0,8,2.5838],[0,"9",0,16,3.4959],[0,"9",0,24,4.66],[0,"9",0,26,5.0521],[0,"14",0,1,1.2916],[0,"14",0,2,1.633],[0,"14",0,4,2.1681],[0,"14",0,8,2.5515],[0,"14",0,16,3.4899],[0,"14",0,21,4.0927],[0,"18",0,1,1.1819],[0,"18",0,2,1.4947],[0,"18",0,4,2.0017],[0,"18",0,8,2.2736],[0,"18",0,16,2.954],[0,"18",0,17,2.9193],[0,"22",0,1,0.8751],[0,"22",0,2,1.1715],[0,"22",0,4,1.4361],[0,"22",0,8,1.7026],[0,"22",0,13,2.0807],[0,"27",0,1,0.5959],[0,"27",0,2,0.8459],[0,"27",0,4,1.2011],[0,"27",0,8,1.561],[0,"32",0,1,0.624],[0,"32",0,2,1.1337],[0,"32",0,3,0.9822],[0,"4",1,1,1.5189],[0,"4",1,2,1.7521],[0,"4",1,4,2.0786],[0,"4",1,8,2.2885],[0,"4",1,16,2.6811],[0,"4",1,24,4.3894],[0,"4",1,31,5.7306],[0,"9",1,1,1.3951],[0,"9",1,2,1.7189],[0,"9",1,4,1.8351],[0,"9",1,8,1.8739],[0,"9",1,16,2.7424],[0,"9",1,24,4.3011],[0,"9",1,26,4.4601],[0,"14",1,1,0.8786],[0,"14",1,2,1.0965],[0,"14",1,4,1.341],[0,"14",1,8,1.605],[0,"14",1,16,2.425],[0,"14",1,21,3.0189],[0,"18",1,1,0.9397],[0,"18",1,2,1.1568],[0,"18",1,4,1.564],[0,"18",1,8,2.0645],[0,"18",1,16,2.8268],[0,"18",1,17,2.4968],[0,"22",1,1,0.9324],[0,"22",1,2,1.1959],[0,"22",1,4,1.5095],[0,"22",1,8,1.9286],[0,"22",1,13,2.1468],[0,"27",1,1,0.7831],[0,"27",1,2,1.0938],[0,"27",1,4,1.4044],[0,"27",1,8,2.026],[0,"32",1,1,0.8851],[0,"32",1,2,1.4502],[0,"32",1,3,1.6252],[1,"5",0,1,0.5858],[1,"5",0,2,0.9369],[1,"5",0,4,1.3859],[1,"5",0,8,1.9423],[1,"5",0,16,2.7374],[1,"5",0,24,4.2096],[1,"5",0,32,5.9211],[1,"5",0,34,6.586],[1,"10",0,1,1.1579],[1,"10",0,2,1.5156],[1,"10",0,4,2.147],[1,"10",0,8,2.4381],[1,"10",0,16,3.4241],[1,"10",0,24,5.1879],[1,"10",0,29,6.3424],[1,"15",0,1,1.0098],[1,"15",0,2,1.3542],[1,"15",0,4,1.6455],[1,"15",0,8,2.0396],[1,"15",0,16,2.5343],[1,"15",0,24,3.3695],[1,"20",0,1,1.1578],[1,"20",0,2,1.4504],[1,"20",0,4,1.8782],[1,"20",0,8,2.1226],[1,"20",0,16,2.6718],[1,"20",0,19,2.9578],[1,"25",0,1,0.8389],[1,"25",0,2,1.1077],[1,"25",0,4,1.4431],[1,"25",0,8,1.6159],[1,"25",0,14,1.9252],[1,"30",0,1,0.5462],[1,"30",0,2,0.7955],[1,"30",0,4,1.0607],[1,"30",0,8,1.3551],[1,"30",0,9,1.5935],[1,"35",0,1,0.5349],[1,"35",0,2,0.8509],[1,"35",0,4,1.0873],[1,"5",1,1,1.0809],[1,"5",1,2,1.485],[1,"5",1,4,1.9262],[1,"5",1,8,2.2098],[1,"5",1,16,2.3493],[1,"5",1,24,3.7541],[1,"5",1,32,8.198],[1,"5",1,34,8.4179],[1,"10",1,1,1.1484],[1,"10",1,2,1.6163],[1,"10",1,4,1.9875],[1,"10",1,8,1.922],[1,"10",1,16,2.5785],[1,"10",1,24,5.2077],[1,"10",1,29,6.8906],[1,"15",1,1,0.9031],[1,"15",1,2,1.1873],[1,"15",1,4,1.2905],[1,"15",1,8,1.461],[1,"15",1,16,2.0364],[1,"15",1,24,2.9692],[1,"20",1,1,0.8805],[1,"20",1,2,1.0409],[1,"20",1,4,1.2877],[1,"20",1,8,1.627],[1,"20",1,16,2.3222],[1,"20",1,19,2.1195],[1,"25",1,1,0.8901],[1,"25",1,2,1.1887],[1,"25",1,4,1.5182],[1,"25",1,8,1.9043],[1,"25",1,14,2.0675],[1,"30",1,1,0.7108],[1,"30",1,2,1.0117],[1,"30",1,4,1.3269],[1,"30",1,8,1.9886],[1,"30",1,9,2.1847],[1,"35",1,1,0.732],[1,"35",1,2,1.1551],[1,"35",1,4,1.953],[2,"8",0,1,0.8701],[2,"8",0,2,1.1077],[2,"8",0,4,1.467],[2,"8",0,8,1.9156],[2,"8",0,16,2.2613],[2,"8",0,24,2.8353],[2,"8",0,32,3.1753],[2,"8",0,48,11.052],[2,"8",0,55,15.876],[2,"16",0,1,0.6343],[2,"16",0,2,0.8181],[2,"16",0,4,1.0051],[2,"16",0,8,1.2875],[2,"16",0,16,1.8131],[2,"16",0,24,2.3044],[2,"16",0,32,7.6856],[2,"16",0,47,19.764],[2,"24",0,1,0.6769],[2,"24",0,2,0.8913],[2,"24",0,4,1.1657],[2,"24",0,8,1.4297],[2,"24",0,16,1.7286],[2,"24",0,24,2.9761],[2,"24",0,32,4.5057],[2,"24",0,39,5.8574],[2,"32",0,1,0.6718],[2,"32",0,2,0.8973],[2,"32",0,4,1.246],[2,"32",0,8,1.6123],[2,"32",0,16,2.0836],[2,"32",0,24,3.1448],[2,"32",0,31,4.2402],[2,"40",0,1,0.9726],[2,"40",0,2,1.2182],[2,"40",0,4,1.6069],[2,"40",0,8,1.9208],[2,"40",0,16,2.4902],[2,"40",0,23,3.3265],[2,"48",0,1,0.9634],[2,"48",0,2,1.2879],[2,"48",0,4,1.6786],[2,"48",0,8,1.9139],[2,"48",0,15,2.4606],[2,"56",0,1,0.5041],[2,"56",0,2,0.7091],[2,"56",0,4,1.0587],[2,"56",0,7,1.3723],[2,"8",1,1,1.1923],[2,"8",1,2,1.3621],[2,"8",1,4,1.6742],[2,"8",1,8,1.994],[2,"8",1,16,2.1036],[2,"8",1,24,2.3893],[2,"8",1,32,2.2852],[2,"8",1,48,8.8964],[2,"8",1,55,16.017],[2,"16",1,1,0.6416],[2,"16",1,2,0.8045],[2,"16",1,4,1.0318],[2,"16",1,8,1.2772],[2,"16",1,16,1.6129],[2,"16",1,24,1.8342],[2,"16",1,32,7.2116],[2,"16",1,47,15.883],[2,"24",1,1,0.7669],[2,"24",1,2,0.9888],[2,"24",1,4,1.2433],[2,"24",1,8,1.4404],[2,"24",1,16,1.3277],[2,"24",1,24,2.2005],[2,"24",1,32,4.7003],[2,"24",1,39,7.0017],[2,"32",1,1,0.6269],[2,"32",1,2,0.8171],[2,"32",1,4,1.0362],[2,"32",1,8,1.17],[2,"32",1,16,1.4302],[2,"32",1,24,2.3958],[2,"32",1,31,3.8194],[2,"40",1,1,0.6397],[2,"40",1,2,0.7514],[2,"40",1,4,0.9878],[2,"40",1,8,1.134],[2,"40",1,16,1.7754],[2,"40",1,23,2.3431],[2,"48",1,1,0.7272],[2,"48",1,2,1.0132],[2,"48",1,4,1.3454],[2,"48",1,8,1.8168],[2,"48",1,15,2.2145],[2,"56",1,1,0.6404],[2,"56",1,2,0.8799],[2,"56",1,4,1.241],[2,"56",1,7,2.2192],[3,"8",0,1,2.2052],[3,"8",0,2,2.9031],[3,"8",0,4,3.0026],[3,"8",0,8,3.4402],[3,"8",0,16,5.2888],[3,"8",0,24,6.4454],[3,"8",0,32,8.2401],[3,"8",0,48,11.46],[3,"8",0,55,18.38],[3,"16",0,1,1.0059],[3,"16",0,2,1.3705],[3,"16",0,4,2.083],[3,"16",0,8,3.2055],[3,"16",0,16,3.9808],[3,"16",0,24,4.95],[3,"16",0,32,7.1864],[3,"16",0,47,12.988],[3,"24",0,1,1.0282],[3,"24",0,2,1.2988],[3,"24",0,4,1.5228],[3,"24",0,8,1.6492],[3,"24",0,16,2.2408],[3,"24",0,24,2.779],[3,"24",0,32,3.5857],[3,"24",0,39,5.8757],[3,"32",0,1,0.8654],[3,"32",0,2,1.1566],[3,"32",0,4,1.5836],[3,"32",0,8,1.9086],[3,"32",0,16,2.139],[3,"32",0,24,2.8474],[3,"32",0,31,4.0918],[3,"40",0,1,0.6861],[3,"40",0,2,1.0258],[3,"40",0,4,1.2506],[3,"40",0,8,1.4576],[3,"40",0,16,1.9686],[3,"40",0,23,2.5309],[3,"48",0,1,0.5869],[3,"48",0,2,0.8362],[3,"48",0,4,1.1581],[3,"48",0,8,1.3628],[3,"48",0,15,1.6286],[3,"56",0,1,0.3622],[3,"56",0,2,0.6155],[3,"56",0,4,1.0272],[3,"56",0,7,1.1142],[3,"8",1,1,3.0267],[3,"8",1,2,3.5668],[3,"8",1,4,3.9495],[3,"8",1,8,4.7015],[3,"8",1,16,5.3089],[3,"8",1,24,6.2631],[3,"8",1,32,8.2943],[3,"8",1,48,13.857],[3,"8",1,55,23.928],[3,"16",1,1,1.408],[3,"16",1,2,2.0283],[3,"16",1,4,2.6994],[3,"16",1,8,3.2491],[3,"16",1,16,3.9698],[3,"16",1,24,5.2783],[3,"16",1,32,7.2036],[3,"16",1,47,16.805],[3,"24",1,1,1.2815],[3,"24",1,2,1.4743],[3,"24",1,4,1.662],[3,"24",1,8,1.7006],[3,"24",1,16,2.0944],[3,"24",1,24,2.6475],[3,"24",1,32,3.5235],[3,"24",1,39,5.636],[3,"32",1,1,1.0015],[3,"32",1,2,1.337],[3,"32",1,4,1.7782],[3,"32",1,8,1.9626],[3,"32",1,16,2.0579],[3,"32",1,24,2.7058],[3,"32",1,31,3.7837],[3,"40",1,1,0.7529],[3,"40",1,2,0.9857],[3,"40",1,4,1.2523],[3,"40",1,8,1.424],[3,"40",1,16,2.0212],[3,"40",1,23,2.442],[3,"48",1,1,0.8171],[3,"48",1,2,1.1145],[3,"48",1,4,1.4376],[3,"48",1,8,1.8242],[3,"48",1,15,2.0235],[3,"56",1,1,0.4338],[3,"56",1,2,0.7305],[3,"56",1,4,1.1497],[3,"56",1,7,1.8],[4,"loop1.L6",0,1,1.201],[4,"loop1.L6",0,2,1.4141],[4,"loop1.L6",0,4,1.6212],[4,"loop1.L6",0,8,2.1879],[4,"loop1.L6",0,9,2.2688],[4,"loop1.L6",0,16,3.0333],[4,"loop1.L6",0,17,4.2807],[4,"loop1.L6",0,24,3.2789],[4,"loop1.L6",0,25,3.48],[4,"loop1.L6",0,32,3.6372],[4,"loop1.L6",0,33,3.7483],[4,"loop1.L6",0,41,5.9602],[4,"loop1.L6",0,48,3.5736],[4,"loop1.L6",0,49,3.869],[4,"loop1.L6",0,57,5.0668],[4,"loop1.L6",0,65,5.906],[4,"loop1.L6",0,73,5.4128],[4,"loop1.L6",0,81,6.2683],[4,"loop1.L6",0,89,6.8216],[4,"loop1.L6",1,1,1.9396],[4,"loop1.L6",1,2,2.058],[4,"loop1.L6",1,4,2.1563],[4,"loop1.L6",1,8,2.621],[4,"loop1.L6",1,9,2.6818],[4,"loop1.L6",1,16,3.4365],[4,"loop1.L6",1,17,5.5513],[4,"loop1.L6",1,24,3.2889],[4,"loop1.L6",1,25,3.3951],[4,"loop1.L6",1,32,3.7968],[4,"loop1.L6",1,33,3.8057],[4,"loop1.L6",1,41,6.3725],[4,"loop1.L6",1,48,3.4067],[4,"loop1.L6",1,49,3.635],[4,"loop1.L6",1,57,4.8016],[4,"loop1.L6",1,65,6.4186],[4,"loop1.L6",1,73,4.9801],[4,"loop1.L6",1,81,6.546],[4,"loop1.L6",1,89,7.9365],[4,"loop1.L12",0,1,0.8605],[4,"loop1.L12",0,2,1.1446],[4,"loop1.L12",0,3,1.3471],[4,"loop1.L12",0,4,1.5244],[4,"loop1.L12",0,8,1.901],[4,"loop1.L12",0,11,2.4336],[4,"loop1.L12",0,16,1.8864],[4,"loop1.L12",0,19,2.244],[4,"loop1.L12",0,24,2.4686],[4,"loop1.L12",0,27,2.7291],[4,"loop1.L12",0,32,3.1453],[4,"loop1.L12",0,35,3.8762],[4,"loop1.L12",0,43,2.7741],[4,"loop1.L12",0,48,3.2241],[4,"loop1.L12",0,51,3.4375],[4,"loop1.L12",0,59,5.0993],[4,"loop1.L12",0,67,3.7712],[4,"loop1.L12",0,75,5.01],[4,"loop1.L12",0,83,5.9985],[4,"loop1.L12",1,1,1.1233],[4,"loop1.L12",1,2,1.4234],[4,"loop1.L12",1,3,1.6294],[4,"loop1.L12",1,4,1.8712],[4,"loop1.L12",1,8,2.3249],[4,"loop1.L12",1,11,2.7472],[4,"loop1.L12",1,16,1.906],[4,"loop1.L12",1,19,2.2293],[4,"loop1.L12",1,24,2.4999],[4,"loop1.L12",1,27,2.7465],[4,"loop1.L12",1,32,3.2126],[4,"loop1.L12",1,35,4.6908],[4,"loop1.L12",1,43,2.7652],[4,"loop1.L12",1,48,3.5674],[4,"loop1.L12",1,51,3.8463],[4,"loop1.L12",1,59,5.3905],[4,"loop1.L12",1,67,3.82],[4,"loop1.L12",1,75,4.6952],[4,"loop1.L12",1,83,5.7737],[4,"loop1.L18",0,1,0.7509],[4,"loop1.L18",0,2,0.9727],[4,"loop1.L18",0,4,1.1769],[4,"loop1.L18",0,5,1.1989],[4,"loop1.L18",0,8,1.5604],[4,"loop1.L18",0,13,1.8733],[4,"loop1.L18",0,16,2.0146],[4,"loop1.L18",0,21,2.3966],[4,"loop1.L18",0,24,2.71],[4,"loop1.L18",0,29,2.9061],[4,"loop1.L18",0,32,2.1714],[4,"loop1.L18",0,37,2.1175],[4,"loop1.L18",0,45,2.835],[4,"loop1.L18",0,48,3.0846],[4,"loop1.L18",0,53,3.7494],[4,"loop1.L18",0,61,2.8003],[4,"loop1.L18",0,69,3.343],[4,"loop1.L18",0,77,4.5836],[4,"loop1.L18",1,1,0.9213],[4,"loop1.L18",1,2,1.2044],[4,"loop1.L18",1,4,1.4282],[4,"loop1.L18",1,5,1.452],[4,"loop1.L18",1,8,1.72],[4,"loop1.L18",1,13,2.0524],[4,"loop1.L18",1,16,2.1992],[4,"loop1.L18",1,21,2.6931],[4,"loop1.L18",1,24,3.0501],[4,"loop1.L18",1,29,3.7391],[4,"loop1.L18",1,32,2.582],[4,"loop1.L18",1,37,2.6014],[4,"loop1.L18",1,45,3.4485],[4,"loop1.L18",1,48,3.8443],[4,"loop1.L18",1,53,5.0202],[4,"loop1.L18",1,61,3.6098],[4,"loop1.L18",1,69,4.2566],[4,"loop1.L18",1,77,5.4614],[5,"loop1.L12",0,1,0.7571],[5,"loop1.L12",0,2,1.0433],[5,"loop1.L12",0,3,1.203],[5,"loop1.L12",0,4,1.3354],[5,"loop1.L12",0,8,1.5139],[5,"loop1.L12",0,11,1.6377],[5,"loop1.L12",0,16,1.2994],[5,"loop1.L12",0,19,1.4871],[5,"loop1.L12",0,24,1.7131],[5,"loop1.L12",0,27,1.8718],[5,"loop1.L12",0,32,2.1671],[5,"loop1.L12",0,35,3.6684],[5,"loop1.L12",0,43,2.1013],[5,"loop1.L12",0,48,2.4794],[5,"loop1.L12",0,51,2.6854],[5,"loop1.L12",0,59,3.358],[5,"loop1.L12",0,67,2.58],[5,"loop1.L12",0,75,3.0452],[5,"loop1.L12",0,83,6.0464],[5,"loop1.L12",0,91,3.589],[5,"loop1.L12",0,99,4.8369],[5,"loop1.L12",0,107,6.0852],[5,"loop1.L12",0,115,4.3483],[5,"loop1.L12",0,123,5.2911],[5,"loop1.L12",0,131,6.761],[5,"loop1.L12",0,139,9.925],[5,"loop1.L12",0,147,12.267],[5,"loop1.L12",0,155,13.516],[5,"loop1.L12",0,163,11.063],[5,"loop1.L12",0,171,11.424],[5,"loop1.L12",0,179,13.037],[5,"loop1.L12",1,1,1.0282],[5,"loop1.L12",1,2,1.4176],[5,"loop1.L12",1,3,1.65],[5,"loop1.L12",1,4,1.8473],[5,"loop1.L12",1,8,1.9699],[5,"loop1.L12",1,11,2.079],[5,"loop1.L12",1,16,1.6737],[5,"loop1.L12",1,19,1.8826],[5,"loop1.L12",1,24,2.1499],[5,"loop1.L12",1,27,2.3304],[5,"loop1.L12",1,32,2.6742],[5,"loop1.L12",1,35,5.1878],[5,"loop1.L12",1,43,2.5461],[5,"loop1.L12",1,48,3.1064],[5,"loop1.L12",1,51,3.5291],[5,"loop1.L12",1,59,4.4276],[5,"loop1.L12",1,67,3.6069],[5,"loop1.L12",1,75,4.5197],[5,"loop1.L12",1,83,7.6544],[5,"loop1.L12",1,91,5.5142],[5,"loop1.L12",1,99,9.1234],[5,"loop1.L12",1,107,10.413],[5,"loop1.L12",1,115,8.5525],[5,"loop1.L12",1,123,9.7756],[5,"loop1.L12",1,131,12.257],[5,"loop1.L12",1,139,14.397],[5,"loop1.L12",1,147,17.927],[5,"loop1.L12",1,155,19.606],[5,"loop1.L12",1,163,16.178],[5,"loop1.L12",1,171,17.528],[5,"loop1.L12",1,179,20.149],[5,"loop1.L24",0,1,0.8312],[5,"loop1.L24",0,2,1.0222],[5,"loop1.L24",0,4,1.1671],[5,"loop1.L24",0,7,1.2849],[5,"loop1.L24",0,8,1.3082],[5,"loop1.L24",0,15,1.4941],[5,"loop1.L24",0,16,1.5191],[5,"loop1.L24",0,23,3.1386],[5,"loop1.L24",0,24,1.8228],[5,"loop1.L24",0,31,1.8894],[5,"loop1.L24",0,32,1.8872],[5,"loop1.L24",0,39,2.4364],[5,"loop1.L24",0,47,2.8923],[5,"loop1.L24",0,48,2.4996],[5,"loop1.L24",0,55,2.5804],[5,"loop1.L24",0,63,2.6189],[5,"loop1.L24",0,71,3.9906],[5,"loop1.L24",0,79,3.0963],[5,"loop1.L24",0,87,4.6358],[5,"loop1.L24",0,95,5.5292],[5,"loop1.L24",0,103,4.5137],[5,"loop1.L24",0,111,5.3685],[5,"loop1.L24",0,119,5.7133],[5,"loop1.L24",0,127,7.1509],[5,"loop1.L24",0,135,9.3789],[5,"loop1.L24",0,143,9.9264],[5,"loop1.L24",0,151,8.5887],[5,"loop1.L24",0,159,9.2757],[5,"loop1.L24",0,167,10.395],[5,"loop1.L24",1,1,1.1957],[5,"loop1.L24",1,2,1.2843],[5,"loop1.L24",1,4,1.4403],[5,"loop1.L24",1,7,1.5845],[5,"loop1.L24",1,8,1.5951],[5,"loop1.L24",1,15,1.8645],[5,"loop1.L24",1,16,1.9003],[5,"loop1.L24",1,23,3.856],[5,"loop1.L24",1,24,2.3114],[5,"loop1.L24",1,31,2.0021],[5,"loop1.L24",1,32,2.0423],[5,"loop1.L24",1,39,2.4659],[5,"loop1.L24",1,47,2.9384],[5,"loop1.L24",1,48,2.4468],[5,"loop1.L24",1,55,2.5418],[5,"loop1.L24",1,63,2.91],[5,"loop1.L24",1,71,5.1385],[5,"loop1.L24",1,79,3.5978],[5,"loop1.L24",1,87,5.0534],[5,"loop1.L24",1,95,6.6481],[5,"loop1.L24",1,103,5.0678],[5,"loop1.L24",1,111,6.5396],[5,"loop1.L24",1,119,7.814],[5,"loop1.L24",1,127,9.1722],[5,"loop1.L24",1,135,11.721],[5,"loop1.L24",1,143,12.155],[5,"loop1.L24",1,151,9.4206],[5,"loop1.L24",1,159,11.393],[5,"loop1.L24",1,167,12.905],[5,"loop1.L36",0,1,0.6232],[5,"loop1.L36",0,2,0.8003],[5,"loop1.L36",0,3,0.9208],[5,"loop1.L36",0,4,1.0174],[5,"loop1.L36",0,8,1.2859],[5,"loop1.L36",0,11,1.6153],[5,"loop1.L36",0,16,1.1417],[5,"loop1.L36",0,19,1.2816],[5,"loop1.L36",0,24,1.4836],[5,"loop1.L36",0,27,1.5903],[5,"loop1.L36",0,32,1.9455],[5,"loop1.L36",0,35,2.0392],[5,"loop1.L36",0,43,1.8911],[5,"loop1.L36",0,48,2.0798],[5,"loop1.L36",0,51,2.1875],[5,"loop1.L36",0,59,3.4734],[5,"loop1.L36",0,67,2.8287],[5,"loop1.L36",0,75,3.5584],[5,"loop1.L36",0,83,4.4377],[5,"loop1.L36",0,91,3.4153],[5,"loop1.L36",0,99,4.102],[5,"loop1.L36",0,107,4.96],[5,"loop1.L36",0,115,5.5853],[5,"loop1.L36",0,123,7.824],[5,"loop1.L36",0,131,9.1477],[5,"loop1.L36",0,139,8.4576],[5,"loop1.L36",0,147,9.2119],[5,"loop1.L36",0,155,10.119],[5,"loop1.L36",1,1,0.8266],[5,"loop1.L36",1,2,1.0233],[5,"loop1.L36",1,3,1.1609],[5,"loop1.L36",1,4,1.2952],[5,"loop1.L36",1,8,1.5743],[5,"loop1.L36",1,11,1.7103],[5,"loop1.L36",1,16,1.2857],[5,"loop1.L36",1,19,1.4486],[5,"loop1.L36",1,24,1.7231],[5,"loop1.L36",1,27,1.8172],[5,"loop1.L36",1,32,2.127],[5,"loop1.L36",1,35,2.248],[5,"loop1.L36",1,43,2.0344],[5,"loop1.L36",1,48,2.3012],[5,"loop1.L36",1,51,2.4548],[5,"loop1.L36",1,59,4.3738],[5,"loop1.L36",1,67,3.0229],[5,"loop1.L36",1,75,4.2598],[5,"loop1.L36",1,83,5.2074],[5,"loop1.L36",1,91,3.8513],[5,"loop1.L36",1,99,5.3496],[5,"loop1.L36",1,107,7.1756],[5,"loop1.L36",1,115,7.2361],[5,"loop1.L36",1,123,10.936],[5,"loop1.L36",1,131,11.976],[5,"loop1.L36",1,139,9.0149],[5,"loop1.L36",1,147,11.023],[5,"loop1.L36",1,155,12.872],[6,"h1",0,4,0.7924],[6,"h1",0,8,1.2208],[6,"h1",0,12,1.5133],[6,"h1",0,16,1.7587],[6,"h1",0,20,1.9653],[6,"h1",0,24,2.169],[6,"h1",0,28,2.2948],[6,"h1",0,32,2.3939],[6,"h1",0,36,2.4545],[6,"h1",0,40,2.5812],[6,"h1",0,44,2.5266],[6,"h1",0,48,2.6012],[6,"h1",0,52,2.6455],[6,"h1",0,56,2.5958],[6,"h1",0,60,2.6629],[6,"h1",0,64,2.6323],[6,"h1",0,68,2.7189],[6,"h1",0,72,2.6493],[6,"h1",0,76,2.6533],[6,"h1",0,80,2.62],[6,"h1",0,84,2.699],[6,"h1",0,88,2.7131],[6,"h1",0,92,2.7701],[6,"h1",0,96,2.8031],[6,"h1",0,100,2.8252],[6,"h1",0,104,2.8042],[6,"h1",0,108,2.8916],[6,"h1",0,112,2.8045],[6,"h1",0,116,2.9181],[6,"h1",0,120,2.9086],[6,"h1",0,124,2.9474],[6,"h1",1,4,1.089],[6,"h1",1,8,1.6798],[6,"h1",1,12,2.0953],[6,"h1",1,16,2.3321],[6,"h1",1,20,2.5354],[6,"h1",1,24,2.7437],[6,"h1",1,28,2.8996],[6,"h1",1,32,2.9426],[6,"h1",1,36,3.0111],[6,"h1",1,40,3.094],[6,"h1",1,44,3.1775],[6,"h1",1,48,3.1892],[6,"h1",1,52,3.2656],[6,"h1",1,56,3.2764],[6,"h1",1,60,3.3332],[6,"h1",1,64,3.3557],[6,"h1",1,68,3.343],[6,"h1",1,72,3.264],[6,"h1",1,76,3.2689],[6,"h1",1,80,3.2433],[6,"h1",1,84,3.268],[6,"h1",1,88,3.2667],[6,"h1",1,92,3.2007],[6,"h1",1,96,3.2637],[6,"h1",1,100,3.394],[6,"h1",1,104,3.3224],[6,"h1",1,108,3.3539],[6,"h1",1,112,3.498],[6,"h1",1,116,3.5151],[6,"h1",1,120,3.508],[6,"h1",1,124,3.6604],[6,"h4",0,4,0.8291],[6,"h4",0,8,1.3307],[6,"h4",0,12,1.7087],[6,"h4",0,16,1.9663],[6,"h4",0,20,2.1722],[6,"h4",0,24,2.3151],[6,"h4",0,28,2.4419],[6,"h4",0,32,2.603],[6,"h4",0,36,2.6756],[6,"h4",0,40,2.6961],[6,"h4",0,44,2.7675],[6,"h4",0,48,2.8278],[6,"h4",0,52,2.8322],[6,"h4",0,56,2.8448],[6,"h4",0,60,2.8672],[6,"h4",0,64,2.9151],[6,"h4",0,68,2.8888],[6,"h4",0,72,2.9316],[6,"h4",0,76,2.9103],[6,"h4",0,80,3.0895],[6,"h4",0,84,3.1713],[6,"h4",0,88,3.1372],[6,"h4",0,92,3.1],[6,"h4",0,96,3.1907],[6,"h4",0,100,3.2127],[6,"h4",0,104,3.1146],[6,"h4",0,108,3.163],[6,"h4",0,112,3.2744],[6,"h4",1,4,1.2148],[6,"h4",1,8,1.9803],[6,"h4",1,12,2.4984],[6,"h4",1,16,2.8926],[6,"h4",1,20,3.0504],[6,"h4",1,24,3.2742],[6,"h4",1,28,3.3836],[6,"h4",1,32,3.535],[6,"h4",1,36,3.7122],[6,"h4",1,40,3.7471],[6,"h4",1,44,3.7799],[6,"h4",1,48,3.7842],[6,"h4",1,52,3.8658],[6,"h4",1,56,3.8219],[6,"h4",1,60,3.7525],[6,"h4",1,64,3.812],[6,"h4",1,68,3.937],[6,"h4",1,72,3.9797],[6,"h4",1,76,3.7957],[6,"h4",1,80,3.9413],[6,"h4",1,84,4.0429],[6,"h4",1,88,3.9381],[6,"h4",1,92,3.9314],[6,"h4",1,96,3.984],[6,"h4",1,100,4.0813],[6,"h4",1,104,4.0944],[6,"h4",1,108,4.0872],[6,"h4",1,112,4.1794],[6,"h16",0,4,0.8847],[6,"h16",0,8,1.4781],[6,"h16",0,12,1.8262],[6,"h16",0,16,2.1616],[6,"h16",0,20,2.3618],[6,"h16",0,24,2.5471],[6,"h16",0,28,2.7118],[6,"h16",0,32,2.8317],[6,"h16",0,36,2.9931],[6,"h16",0,40,3.1501],[6,"h16",0,44,3.2302],[6,"h16",0,48,3.3453],[6,"h16",0,52,3.4013],[6,"h16",0,56,3.3777],[6,"h16",0,60,3.5114],[6,"h16",0,64,3.7134],[6,"h16",1,4,1.1656],[6,"h16",1,8,1.9909],[6,"h16",1,12,2.5135],[6,"h16",1,16,2.9558],[6,"h16",1,20,3.2064],[6,"h16",1,24,3.4476],[6,"h16",1,28,3.5581],[6,"h16",1,32,3.7605],[6,"h16",1,36,3.9407],[6,"h16",1,40,4.0611],[6,"h16",1,44,4.1738],[6,"h16",1,48,4.2888],[6,"h16",1,52,4.2738],[6,"h16",1,56,4.2993],[6,"h16",1,60,4.4075],[6,"h16",1,64,4.4448]],"fits":{"Qwen3-8B":{"iso":[0.061,0.0491,0.0748,0.1154],"data":[0.053,0.0428,0.0618,0.1464]},"Qwen3-14B":{"iso":[0.0618,0.0561,0.0723,-0.0271],"data":[0.0587,0.0481,0.0729,0.0405]},"Qwen3-32B":{"iso":[0.0543,0.0418,0.07,-0.1214],"data":[0.0517,0.0398,0.0685,-0.1847]},"Qwen3.8-27B":{"iso":[0.0518,0.0451,0.0857,0.0683],"data":[0.0487,0.0414,0.087,0.232]}}},"e4":{"L":[0.1279,0.1,0.0757,0.0808,0.0504,0.0559,0.0561,0.0832,0.0435,0.0494,0.054,0.051,0.0355,0.039,0.0431,0.0454,0.0718,0.0748,0.1496,0.0447,0.0853,0.0721,0.075,0.0832,0.0952,0.0802,0.0816,0.0673,0.0507,0.0559,0.0713,0.1821,0.1057,0.1085,0.0845,0.246,0.1702,0.0547,0.1038,0.1006,0.0615,0.0809,0.0658,0.097,0.1933,0.1918,0.2216,0.072,0.0852,0.1382,0.3011,0.1179,0.0742,0.0996,0.1139],"case":"context 6, direction 5","ci_case":5.2197,"yard_case":6.4399,"ci_med":5.5577,"yard_med":6.4367},"e5":{"16":{"blocks":47,"levels":{"block":{"N":47,"n":[1,10],"err":[0.8829,0.3635],"n50":7.0,"n90":23.0},"site":{"N":188,"n":[1,10,100],"err":[0.9221,0.5376,0.0166],"n50":12.5,"n90":56.0},"heads":{"N":1968,"n":[1,10,100,1000],"err":[0.9112,0.6584,0.3523,0.0145],"n50":36.0,"n90":460.0},"neurons":{"N":818176,"n":[1,10,100,1000],"err":[0.9553,0.9281,0.7943,0.6727],"n50":4129.5,"n90":90651.5}},"top":{"block":[0.1171,0.0879,0.4068],"site":[0.1041,0.0627,0.1879],"heads":[0.0492,0.0286,0.1125],"neurons":[0.0231,0.0125,0.075]},"vec_n90":[44.0,20.0,46.0],"best_block_err":[0.9099,0.7483,0.9365],"ci":[5.4723,3.566,5.975],"yard":[6.2181,3.6319,6.5083]},"8":{"blocks":55,"levels":{"block":{"N":55,"n":[1,10],"err":[0.8498,0.3112],"n50":6.0,"n90":21.0},"site":{"N":220,"n":[1,10,100],"err":[0.9068,0.5103,0.0247],"n50":12.0,"n90":55.5},"heads":{"N":2304,"n":[1,10,100,1000],"err":[0.9293,0.7377,0.3638,0.0293],"n50":43.0,"n90":541.0},"neurons":{"N":957440,"n":[1,10,100,1000],"err":[0.9658,0.9391,0.8814,0.6925],"n50":4431.0,"n90":90405.5}},"top":{"block":[0.1502,0.0941,0.3317],"site":[0.1064,0.0683,0.1905],"heads":[0.0401,0.0251,0.1038],"neurons":[0.0188,0.0151,0.0529]},"vec_n90":[50.0,22.0,53.0],"best_block_err":[0.8968,0.7997,0.9328],"ci":[5.5577,3.5286,6.186],"yard":[6.4367,3.8741,6.8251]},"56":{"blocks":7,"levels":{"block":{"N":7,"n":[1],"err":[0.7819],"n50":3.0,"n90":6.0},"site":{"N":28,"n":[1,10],"err":[0.8805,0.2621],"n50":6.0,"n90":15.0},"heads":{"N":288,"n":[1,10,100],"err":[0.8301,0.5184,0.0756],"n50":19.5,"n90":106.5},"neurons":{"N":121856,"n":[1,10,100,1000],"err":[0.9867,0.9664,0.8585,0.5539],"n50":1321.0,"n90":14907.0}},"top":{"block":[0.218,0.1846,0.2566],"site":[0.1195,0.1045,0.1628],"heads":[0.015,0.0109,0.0294],"neurons":[0.0112,0.0074,0.029]},"vec_n90":[7.0,7.0,7.0],"best_block_err":[0.878,0.8261,0.8963],"ci":[2.8811,2.5144,3.0408],"yard":[2.6284,2.6137,2.6361]},"48":{"blocks":15,"levels":{"block":{"N":15,"n":[1,10],"err":[0.793,0.0822],"n50":4.0,"n90":10.0},"site":{"N":60,"n":[1,10],"err":[0.8919,0.4436],"n50":9.0,"n90":31.0},"heads":{"N":624,"n":[1,10,100],"err":[0.9095,0.5917,0.0822],"n50":18.0,"n90":114.0},"neurons":{"N":261120,"n":[1,10,100,1000],"err":[0.9814,0.9472,0.8437,0.6106],"n50":1909.0,"n90":31069.5}},"top":{"block":[0.207,0.1668,0.2291],"site":[0.1081,0.0926,0.1375],"heads":[0.0158,0.0128,0.0247],"neurons":[0.0094,0.0061,0.0252]},"vec_n90":[15.0,15.0,15.0],"best_block_err":[0.8742,0.8404,0.8941],"ci":[3.8389,3.5937,4.0034],"yard":[3.7188,3.6947,3.7592]},"40":{"blocks":23,"levels":{"block":{"N":23,"n":[1,10],"err":[0.8083,0.2024],"n50":4.0,"n90":14.0},"site":{"N":92,"n":[1,10],"err":[0.8833,0.4544],"n50":9.0,"n90":39.0},"heads":{"N":960,"n":[1,10,100],"err":[0.9147,0.6886,0.2403],"n50":37.0,"n90":229.5},"neurons":{"N":400384,"n":[1,10,100,1000],"err":[0.9778,0.9434,0.8454,0.6211],"n50":2452.5,"n90":47097.5}},"top":{"block":[0.1945,0.1459,0.3297],"site":[0.1228,0.0938,0.1925],"heads":[0.0253,0.0167,0.0731],"neurons":[0.0141,0.0054,0.0744]},"vec_n90":[23.0,17.0,23.0],"best_block_err":[0.88,0.7713,0.9002],"ci":[4.3449,2.7353,4.5087],"yard":[4.4016,3.4228,4.5813]},"32":{"blocks":31,"levels":{"block":{"N":31,"n":[1,10],"err":[0.8123,0.2534],"n50":5.0,"n90":18.0},"site":{"N":124,"n":[1,10,100],"err":[0.8895,0.5308,0.0032],"n50":12.0,"n90":48.5},"heads":{"N":1296,"n":[1,10,100,1000],"err":[0.9397,0.7673,0.3644,0.0013],"n50":58.5,"n90":352.5},"neurons":{"N":539648,"n":[1,10,100,1000],"err":[0.9788,0.9261,0.8249,0.6499],"n50":2891.5,"n90":60999.0}},"top":{"block":[0.1877,0.1351,0.3129],"site":[0.1135,0.0816,0.1914],"heads":[0.0341,0.016,0.0915],"neurons":[0.0208,0.0069,0.0838]},"vec_n90":[30.0,22.0,30.5],"best_block_err":[0.8774,0.8023,0.9106],"ci":[4.9694,3.966,5.3841],"yard":[5.0873,3.834,5.2874]},"24":{"blocks":39,"levels":{"block":{"N":39,"n":[1,10],"err":[0.8349,0.2903],"n50":6.0,"n90":19.0},"site":{"N":156,"n":[1,10,100],"err":[0.8992,0.4922,0.0097],"n50":10.0,"n90":49.0},"heads":{"N":1632,"n":[1,10,100,1000],"err":[0.9228,0.6983,0.3731,0.0099],"n50":56.0,"n90":419.0},"neurons":{"N":678912,"n":[1,10,100,1000],"err":[0.977,0.9409,0.8629,0.6855],"n50":5403.5,"n90":67149.0}},"top":{"block":[0.1651,0.1279,0.5325],"site":[0.1168,0.0738,0.2382],"heads":[0.0475,0.0192,0.1145],"neurons":[0.0199,0.0096,0.0701]},"vec_n90":[37.0,21.0,38.0],"best_block_err":[0.8897,0.6629,0.9155],"ci":[5.0271,3.9439,5.752],"yard":[5.5632,3.4076,5.9016]}},"c5":{"Qwen3.8-27B":{"split":{"40":{"iso":{"self":0.2671,"within_block":0.2094,"between_block":0.5233},"data":{"self":0.2469,"within_block":0.1246,"between_block":0.6284}},"24":{"iso":{"self":0.1572,"within_block":0.2184,"between_block":0.625},"data":{"self":0.2312,"within_block":0.2051,"between_block":0.5631}},"8":{"iso":{"self":0.1854,"within_block":0.308,"between_block":0.5105},"data":{"self":0.19,"within_block":0.278,"between_block":0.5342}}},"large":{"40":{"iso":{"0.05":{"J":0.0545,"JQ":0.0047,"JQT":0.0012,"JQT_self":0.0038},"0.1":{"J":0.1086,"JQ":0.0193,"JQT":0.0077,"JQT_self":0.0151},"0.2":{"J":0.2144,"JQ":0.0767,"JQT":0.0517,"JQT_self":0.0613},"0.4":{"J":0.381,"JQ":0.2566,"JQT":0.2678,"JQT_self":0.2272}},"data":{"0.05":{"J":0.0498,"JQ":0.0053,"JQT":0.0015,"JQT_self":0.0046},"0.1":{"J":0.1037,"JQ":0.0202,"JQT":0.0113,"JQT_self":0.0202},"0.2":{"J":0.2255,"JQ":0.075,"JQT":0.0538,"JQT_self":0.0772},"0.4":{"J":0.4379,"JQ":0.281,"JQT":0.2683,"JQT_self":0.2738}}},"24":{"iso":{"0.05":{"J":0.0962,"JQ":0.0294,"JQT":0.0151,"JQT_self":0.0269},"0.1":{"J":0.1879,"JQ":0.0993,"JQT":0.1048,"JQT_self":0.0988},"0.2":{"J":0.3539,"JQ":0.3164,"JQT":0.5349,"JQT_self":0.3379},"0.4":{"J":0.6266,"JQ":0.6915,"JQT":2.01,"JQT_self":1.0348}},"data":{"0.05":{"J":0.0989,"JQ":0.0269,"JQT":0.0102,"JQT_self":0.0234},"0.1":{"J":0.1982,"JQ":0.0947,"JQT":0.0619,"JQT_self":0.0809},"0.2":{"J":0.3919,"JQ":0.282,"JQT":0.3501,"JQT_self":0.2486},"0.4":{"J":0.7193,"JQ":0.6701,"JQT":1.3535,"JQT_self":0.7245}}},"8":{"iso":{"0.05":{"J":0.2713,"JQ":0.1618,"JQT":0.1818,"JQT_self":0.1682},"0.1":{"J":0.4947,"JQ":0.4921,"JQT":0.8552,"JQT_self":0.5859},"0.2":{"J":0.8542,"JQ":1.1651,"JQT":3.9001,"JQT_self":2.1027},"0.4":{"J":1.0312,"JQ":2.1604,"JQT":11.851,"JQT_self":6.0986}},"data":{"0.05":{"J":0.4151,"JQ":0.3878,"JQT":0.4712,"JQT_self":0.3623},"0.1":{"J":0.6047,"JQ":0.7037,"JQT":1.5108,"JQT_self":0.8117},"0.2":{"J":0.8891,"JQ":1.0219,"JQT":3.7556,"JQT_self":1.8676},"0.4":{"J":0.9892,"JQ":1.0821,"JQT":4.359,"JQT_self":1.9326}}}},"pooled":0.574,"file":"qanat_q38-27b/A3.json"},"Qwen3-8B":{"split":{"22":{"iso":{"self":0.5685,"within_block":0.1709,"between_block":0.2606},"data":{"self":0.4499,"within_block":0.0858,"between_block":0.4643}},"14":{"iso":{"self":0.3063,"within_block":0.1417,"between_block":0.552},"data":{"self":0.3279,"within_block":0.122,"between_block":0.5501}},"4":{"iso":{"self":0.3344,"within_block":0.1364,"between_block":0.5292},"data":{"self":0.2528,"within_block":0.1247,"between_block":0.6225}}},"large":{"22":{"iso":{"0.05":{"J":0.052,"JQ":0.0029,"JQT":0.0005,"JQT_self":0.002},"0.1":{"J":0.1029,"JQ":0.0114,"JQT":0.0019,"JQT_self":0.0079},"0.2":{"J":0.201,"JQ":0.0425,"JQT":0.0143,"JQT_self":0.0325},"0.4":{"J":0.3795,"JQ":0.1508,"JQT":0.1004,"JQT_self":0.1282}},"data":{"0.05":{"J":0.0576,"JQ":0.0041,"JQT":0.0005,"JQT_self":0.0033},"0.1":{"J":0.1166,"JQ":0.0168,"JQT":0.0035,"JQT_self":0.0134},"0.2":{"J":0.2426,"JQ":0.0718,"JQT":0.0283,"JQT_self":0.0621},"0.4":{"J":0.5076,"JQ":0.3092,"JQT":0.186,"JQT_self":0.2434}}},"14":{"iso":{"0.05":{"J":0.1087,"JQ":0.0159,"JQT":0.0033,"JQT_self":0.0129},"0.1":{"J":0.2135,"JQ":0.0609,"JQT":0.0248,"JQT_self":0.0493},"0.2":{"J":0.375,"JQ":0.202,"JQT":0.1474,"JQT_self":0.1821},"0.4":{"J":0.6317,"JQ":0.5149,"JQT":0.6917,"JQT_self":0.5281}},"data":{"0.05":{"J":0.0844,"JQ":0.0109,"JQT":0.0028,"JQT_self":0.0094},"0.1":{"J":0.1648,"JQ":0.0422,"JQT":0.0194,"JQT_self":0.0384},"0.2":{"J":0.3231,"JQ":0.1544,"JQT":0.1143,"JQT_self":0.1307},"0.4":{"J":0.5857,"JQ":0.4586,"JQT":0.5155,"JQT_self":0.468}}},"4":{"iso":{"0.05":{"J":0.1681,"JQ":0.0346,"JQT":0.0175,"JQT_self":0.031},"0.1":{"J":0.3092,"JQ":0.1365,"JQT":0.1312,"JQT_self":0.1378},"0.2":{"J":0.527,"JQ":0.3673,"JQT":0.6507,"JQT_self":0.4096},"0.4":{"J":0.789,"JQ":1.0022,"JQT":2.1239,"JQT_self":1.2552}},"data":{"0.05":{"J":0.1617,"JQ":0.0377,"JQT":0.0142,"JQT_self":0.0316},"0.1":{"J":0.3152,"JQ":0.1327,"JQT":0.0978,"JQT_self":0.1209},"0.2":{"J":0.523,"JQ":0.3508,"JQT":0.509,"JQT_self":0.3752},"0.4":{"J":0.8316,"JQ":0.7309,"JQT":1.1466,"JQT_self":0.8884}}}},"pooled":0.4919,"file":"qanat_qwen3-8b/A3.json"}},"c5_final":false};
+(function () {
+'use strict';
+const D = DATA;
+if (!D) { document.getElementById('nodata').hidden = false; return; }
+const NS = 'http://www.w3.org/2000/svg';
+const $ = s => document.querySelector(s);
+function S(tag, attrs, parent, text) { const e = document.createElementNS(NS, tag); if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+function H(tag, attrs, parent, text) { const e = document.createElement(tag); if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+function watch(node, fn) { let w = -1; const go = () => { const nw = node.clientWidth; if (nw > 0 && nw !== w) { w = nw; fn(); } }; if (window.ResizeObserver) new ResizeObserver(go).observe(node); else window.addEventListener('resize', go); go(); }
+function pct(x) { const v = x * 100; if (!isFinite(v)) return '—'; const a = Math.abs(v); return (a >= 9.95 ? v.toFixed(0) : a >= 0.995 ? v.toFixed(1) : v.toFixed(2)) + '%'; }
+function times(x) { return (x >= 9.95 ? x.toFixed(0) : x.toFixed(1)) + '×'; }
+function num(x) { return Math.round(x).toLocaleString('en-US'); }
+function lin(d0, d1, r0, r1) { return v => r0 + (v - d0) / (d1 - d0) * (r1 - r0); }
+function logs(d0, d1, r0, r1) { const a = Math.log10(d0), b = Math.log10(d1); return v => r0 + (Math.log10(Math.max(v, 1e-12)) - a) / (b - a) * (r1 - r0); }
+function decPct(v) { const p = v * 100; return (p >= 1 ? num(p) : String(+p.toPrecision(1))) + '%'; }
+function seg(host, opts, val, cb) { clear(host); const bs = []; opts.forEach(o => { const b = H('button', { type: 'button', class: 'seg-b', 'aria-pressed': String(o[0] === val) }, host, o[1]); b.addEventListener('click', () => { bs.forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); cb(o[0]); }); bs.push(b); }); }
+function tipper(host) {
+  const t = H('div', { class: 'tip' }, host); t.hidden = true;
+  return {
+    show(x, y, html) { t.innerHTML = html; t.hidden = false; const W = host.clientWidth, tw = t.offsetWidth, th = t.offsetHeight; let l = x + 14; if (l + tw > W) l = x - 14 - tw; t.style.left = Math.max(0, l) + 'px'; t.style.top = Math.max(0, y - th - 6) + 'px'; },
+    hide() { t.hidden = true; }
+  };
+}
+function arrow(g, x1, y1, x2, y2, c, sw, hs) {
+  sw = sw || 2; hs = hs || 5 + 2 * sw;
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy); if (L < 0.5) return;
+  const ux = dx / L, uy = dy / L, hl = Math.min(hs, L * 0.6), bx = x2 - ux * hl, by = y2 - uy * hl;
+  S('line', { x1, y1, x2: bx, y2: by, class: 's-' + c, 'stroke-width': sw, 'stroke-linecap': 'round' }, g);
+  const px = -uy * hl * 0.5, py = ux * hl * 0.5;
+  S('polygon', { points: `${x2},${y2} ${bx + px},${by + py} ${bx - px},${by - py}`, class: 'f-' + c }, g);
+}
+function poly(pts) { return pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '); }
+function svgIn(host, W, Hh, label) {
+  let sv = host.querySelector('svg.chart');
+  if (!sv) { sv = S('svg', { class: 'chart', role: 'img' }); host.insertBefore(sv, host.firstChild); }
+  sv.setAttribute('width', W); sv.setAttribute('height', Hh); sv.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+  if (label) sv.setAttribute('aria-label', label);
+  clear(sv); return sv;
+}
+let clipN = 0;
+function clipRect(sv, x, y, w, h) { const id = 'clip' + (++clipN); const cp = S('clipPath', { id }, S('defs', null, sv)); S('rect', { x, y, width: w, height: h }, cp); return S('g', { 'clip-path': `url(#${id})` }, sv); }
+// a chain of vectors laid end to end, fitted into the box; returns the end points in screen space
+function drawChain(sv, vecs, W, Hh, pad, cls, netCls) {
+  const pts = [[0, 0]]; vecs.forEach(v => { const l = pts[pts.length - 1]; pts.push([l[0] + v[0], l[1] + v[1]]); });
+  let x0 = 0, x1 = 0, y0 = 0, y1 = 0; pts.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+  const s = Math.min((W - 2 * pad) / Math.max(1e-12, x1 - x0), (Hh - 2 * pad) / Math.max(1e-12, y1 - y0));
+  const ox = pad + ((W - 2 * pad) - s * (x1 - x0)) / 2 - s * x0, oy = pad + ((Hh - 2 * pad) - s * (y1 - y0)) / 2 + s * y1;
+  const X = p => ox + s * p[0], Y = p => oy - s * p[1];
+  const n = vecs.length, sw = n > 30 ? 1.6 : 2.2;
+  for (let i = 0; i < n; i++) arrow(sv, X(pts[i]), Y(pts[i]), X(pts[i + 1]), Y(pts[i + 1]), cls, sw, n > 30 ? 6 : 8);
+  arrow(sv, X(pts[0]), Y(pts[0]), X(pts[n]), Y(pts[n]), netCls, 3.5, 12);
+  S('circle', { cx: X(pts[0]), cy: Y(pts[0]), r: 4.5, class: 'f-act ring' }, sv);
+}
+
+// ---------- numbers quoted in the text (so a rebuild updates them) ----------
+function fills() {
+  const f = {}, t5 = D.e5['8'];
+  f['e4.ci'] = times(D.e4.ci_med); f['e4.yard'] = times(D.e4.yard_med);
+  if (t5) { ['block', 'site', 'heads', 'neurons'].forEach(k => { f['e5.' + k] = pct(t5.top[k][0]); }); f['e5.vec'] = num(t5.vec_n90[0]); f['e5.best'] = pct(t5.best_block_err[0]); }
+  const c27 = D.c5['Qwen3.8-27B'], c8 = D.c5['Qwen3-8B'];
+  if (c27 && c27.pooled != null) f['c5.27'] = pct(c27.pooled);
+  if (c8 && c8.pooled != null) f['c5.8'] = pct(c8.pooled);
+  const L = c27 && c27.large['24'] && c27.large['24'].iso && c27.large['24'].iso['0.05'];
+  if (L) { f['c5.jq'] = pct(L.JQ); f['c5.jqt'] = pct(L.JQT); f['c5.self'] = pct(L.JQT_self); }
+  document.querySelectorAll('[data-fill]').forEach(e => { const v = f[e.getAttribute('data-fill')]; if (v != null) e.textContent = v; });
+  document.querySelectorAll('.prelim').forEach(e => { e.hidden = !!D.c5_final; });
+}
+
+// ---------- E1: the 1-D stack ----------
+function initE1() {
+  Line1D.init(4);
+  const host = $('#e1-chart'), kIn = $('#e1-k'), eIn = $('#e1-e'), out = $('#e1-out');
+  const sj = $('#e1-sj'), sq = $('#e1-sq'), so = $('#e1-so'), E = 1.5;
+  function draw() {
+    const W = host.clientWidth, Hh = Math.round(Math.max(220, Math.min(320, W * 0.56)));
+    const k = +kIn.value, e0 = +eIn.value;
+    $('#e1-kv').textContent = k; $('#e1-ev').textContent = (e0 > 0 ? '+' : '') + e0.toFixed(2);
+    const x0 = Line1D.x0, f = Line1D.jet(x0, k), F0 = f[0], J = f[1], Q = f[2];
+    const xs = [], act = [];
+    for (let i = 0; i <= 150; i++) { const e = -E + 2 * E * i / 150; xs.push(e); act.push(Line1D.F(x0 + e, k) - F0); }
+    let lo = Math.min(Math.min.apply(null, act), -Math.abs(J) * E), hi = Math.max(Math.max.apply(null, act), Math.abs(J) * E);
+    const pd = (hi - lo) * 0.08; lo -= pd; hi += pd;
+    const ml = 14, mr = 14, mt = 12, mb = 34;
+    const sv = svgIn(host, W, Hh, `A ${k}-block toy: the model's response to a push, with the straight-line and bent readings`);
+    const x = lin(-E, E, ml, W - mr), y = lin(lo, hi, Hh - mb, mt);
+    S('line', { x1: ml, x2: W - mr, y1: y(0), y2: y(0), class: 'axis' }, sv);
+    S('line', { x1: x(0), x2: x(0), y1: mt, y2: Hh - mb, class: 'axis' }, sv);
+    [-1.5, -1, -0.5, 0, 0.5, 1, 1.5].forEach(t => S('text', { x: x(t), y: Hh - mb + 16, class: 'ax', 'text-anchor': 'middle' }, sv, (t > 0 ? '+' : '') + t));
+    S('text', { x: W - mr, y: Hh - 4, class: 'ax', 'text-anchor': 'end' }, sv, 'push →');
+    S('text', { x: x(0) + 6, y: mt + 10, class: 'ax' }, sv, 'change in output');
+    const g = clipRect(sv, ml, mt, W - ml - mr, Hh - mt - mb);
+    const P = fn => poly(xs.map(e => [x(e), y(fn(e))]));
+    if (so.checked) S('polyline', { points: P(e => 0.5 * Q * e * e), class: 's-q', 'stroke-width': 2, 'stroke-dasharray': '2 4' }, g);
+    if (sj.checked) S('polyline', { points: P(e => J * e), class: 's-j', 'stroke-width': 2.5 }, g);
+    if (sq.checked) S('polyline', { points: P(e => J * e + 0.5 * Q * e * e), class: 's-q', 'stroke-width': 2.5 }, g);
+    S('polyline', { points: poly(xs.map((e, i) => [x(e), y(act[i])])), class: 's-act', 'stroke-width': 2.75 }, g);
+    const a0 = Line1D.F(x0 + e0, k) - F0, l0 = J * e0, q0 = l0 + 0.5 * Q * e0 * e0;
+    S('line', { x1: x(e0), x2: x(e0), y1: mt, y2: Hh - mb, class: 'mark' }, sv);
+    if (sj.checked) S('circle', { cx: x(e0), cy: y(l0), r: 4.5, class: 'f-j ring' }, g);
+    if (sq.checked) S('circle', { cx: x(e0), cy: y(q0), r: 4.5, class: 'f-q ring' }, g);
+    S('circle', { cx: x(e0), cy: y(a0), r: 5, class: 'f-act ring' }, g);
+    if (Math.abs(e0) < 0.01) { out.textContent = 'Move the push away from zero.'; return; }
+    const den = Math.abs(a0) || 1e-30;
+    out.innerHTML = `With ${k} block${k > 1 ? 's' : ''} and a push of ${e0.toFixed(2)}, the straight line (J) is off by <b>${pct(Math.abs(a0 - l0) / den)}</b>. With the bend added (J + Q), it is off by <b>${pct(Math.abs(a0 - q0) / den)}</b>.`;
+  }
+  [kIn, eIn].forEach(i => i.addEventListener('input', draw));
+  [sj, sq, so].forEach(c => c.addEventListener('change', draw));
+  watch(host, draw);
+}
+
+// ---------- the tiny model ----------
+function initToy() {
+  const st = { seed: 4, p: 4, rel: [0.433, -0.25] };
+  Toy.g = 1.2; Toy.init(st.seed);
+  const fig = $('#toy'), padH = $('#toy-pad'), plH = $('#toy-plane'), out = $('#toy-out'), msg = $('#toy-msg');
+  const kIn = $('#toy-k'), gIn = $('#toy-g');
+  let Wh = 1, padGeom = null;
+  function calib() {   // fix the output plane's zoom for this model and depth, so it doesn't jump while dragging
+    const hp = Toy.stateAt(st.p), L = Math.hypot(hp[0], hp[1]); let m = Toy.scale * 1.3;
+    for (let i = 0; i < 16; i++) {
+      const th = i * Math.PI / 8, r = Toy.read(st.p, [L * Math.cos(th), L * Math.sin(th)]);
+      m = Math.max(m, 1.12 * Math.hypot(r.base[0] + r.act[0], r.base[1] + r.act[1]), 1.05 * Math.hypot(r.base[0] + r.J[0], r.base[1] + r.J[1]));
+    }
+    Wh = m;
+  }
+  function dir() { const s = Math.hypot(st.rel[0], st.rel[1]); return s > 1e-6 ? [st.rel[0] / s, st.rel[1] / s] : [0.84, 0.54]; }
+  function setRel(v) { const n = Math.hypot(v[0], v[1]); st.rel = n > 1 ? [v[0] / n, v[1] / n] : v; update(); }
+  function drawPad() {
+    const W = Math.min(padH.clientWidth || 280, 300);
+    const sv = svgIn(padH, W, W, 'Push pad. Drag to set the push; arrow keys move it.');
+    const c = W / 2, R = W / 2 - 16; padGeom = { c, R };
+    S('circle', { cx: c, cy: c, r: R, class: 'pad-edge' }, sv);
+    [0.25, 0.5, 0.75].forEach(t => S('circle', { cx: c, cy: c, r: R * t, class: 'pad-ring' }, sv));
+    S('line', { x1: c - R, x2: c + R, y1: c, y2: c, class: 'pad-ring' }, sv); S('line', { x1: c, x2: c, y1: c - R, y2: c + R, class: 'pad-ring' }, sv);
+    [0.25, 0.5, 0.75, 1].forEach(t => S('text', { x: c + 4, y: c - R * t + 12, class: 'ax' }, sv, Math.round(t * 100) + '%'));
+    const hx = c + st.rel[0] * R, hy = c - st.rel[1] * R;
+    arrow(sv, c, c, hx, hy, 'act', 2.5, 0.1);
+    const hd = S('circle', { cx: hx, cy: hy, r: 9, class: 'handle', tabindex: '0', role: 'slider', 'aria-label': 'push', 'aria-valuetext': Math.round(100 * Math.hypot(st.rel[0], st.rel[1])) + '% push' }, sv);
+    hd.addEventListener('keydown', ev => {
+      const s = 0.03, k = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, s], ArrowDown: [0, -s] }[ev.key]; if (!k) return;
+      ev.preventDefault(); setRel([st.rel[0] + k[0], st.rel[1] + k[1]]); const h2 = padH.querySelector('.handle'); if (h2) h2.focus();
+    });
+  }
+  let dragging = false;
+  function relFrom(ev) { const sv = padH.querySelector('svg'), rc = sv.getBoundingClientRect(); return [(ev.clientX - rc.left - padGeom.c) / padGeom.R, -(ev.clientY - rc.top - padGeom.c) / padGeom.R]; }
+  padH.addEventListener('pointerdown', ev => { if (!padGeom) return; dragging = true; try { padH.setPointerCapture(ev.pointerId); } catch (e) {} msg.textContent = ''; setRel(relFrom(ev)); ev.preventDefault(); });
+  padH.addEventListener('pointermove', ev => { if (dragging) setRel(relFrom(ev)); });
+  ['pointerup', 'pointercancel'].forEach(t => padH.addEventListener(t, () => { dragging = false; }));
+  function drawPlane(r, d) {
+    const W = Math.min(plH.clientWidth || 320, 380);
+    const sv = svgIn(plH, W, W, 'Output plane: six word sectors, the model output after the push, and the J-lens and J + Q predictions');
+    const c = W / 2, R = W / 2 - 2, k = R / Wh, X = p => c + p[0] * k, Y = p => c - p[1] * k;
+    const g = clipRect(sv, 0, 0, W, W);
+    S('rect', { x: 0, y: 0, width: W, height: W, rx: 12, class: 'sec-a' }, g);
+    Toy.WORDS.forEach((w, i) => {
+      const t = Math.PI / 2 - i * Math.PI / 3, a0 = t - Math.PI / 6, a1 = t + Math.PI / 6, RR = 2 * W;
+      S('polygon', { points: poly([[c, c], [c + RR * Math.cos(a0), c - RR * Math.sin(a0)], [c + RR * Math.cos(t), c - RR * Math.sin(t)], [c + RR * Math.cos(a1), c - RR * Math.sin(a1)]]), class: i % 2 ? 'sec-a' : 'sec-b' }, g);
+    });
+    Toy.WORDS.forEach((w, i) => { const t = Math.PI / 2 - i * Math.PI / 3, rr = R * 0.86; S('text', { x: c + rr * Math.cos(t), y: c - rr * Math.sin(t) + 4, class: 'word', 'text-anchor': 'middle' }, g, w); });
+    S('circle', { cx: c, cy: c, r: 2.5, class: 'f-muted' }, g);
+    const B = r.base, J = r.J, Q = r.Q, hp = r.hp;
+    const jEnd = [B[0] + J[0], B[1] + J[1]], qEnd = [jEnd[0] + Q[0] / 2, jEnd[1] + Q[1] / 2], aEnd = [B[0] + r.act[0], B[1] + r.act[1]];
+    const ap = [], qp = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40, o = Toy.run(st.p, [hp[0] + t * d[0], hp[1] + t * d[1]]);
+      ap.push([X(o), Y(o)]); qp.push([X([B[0] + t * J[0] + 0.5 * t * t * Q[0], 0]), Y([0, B[1] + t * J[1] + 0.5 * t * t * Q[1]])]);
+    }
+    S('polyline', { points: poly(qp), class: 's-q', 'stroke-width': 2.5 }, g);
+    S('line', { x1: X(B), y1: Y(B), x2: X(jEnd), y2: Y(jEnd), class: 's-j', 'stroke-width': 2.5 }, g);
+    S('polyline', { points: poly(ap), class: 's-act', 'stroke-width': 3 }, g);
+    arrow(g, X(jEnd), Y(jEnd), X(qEnd), Y(qEnd), 'q', 1.5, 8);
+    S('circle', { cx: X(B), cy: Y(B), r: 5, class: 'base-pt' }, g);
+    S('circle', { cx: X(jEnd), cy: Y(jEnd), r: 5, class: 'f-j ring' }, g);
+    S('circle', { cx: X(qEnd), cy: Y(qEnd), r: 5, class: 'f-q ring' }, g);
+    S('circle', { cx: X(aEnd), cy: Y(aEnd), r: 5.5, class: 'f-act ring' }, g);
+  }
+  function drawBars(r) {
+    const B = r.base, cols = [['no push', B], ['model', [B[0] + r.act[0], B[1] + r.act[1]]], ['J-lens', [B[0] + r.J[0], B[1] + r.J[1]]], ['J + Q', [B[0] + r.J[0] + r.Q[0] / 2, B[1] + r.J[1] + r.Q[1] / 2]]];
+    const ps = cols.map(c => Toy.probs(c[1])), tops = cols.map(c => Toy.top(c[1]));
+    const host = $('#toy-bars'); clear(host);
+    const t = H('table', { class: 'pb' }, host), hr = H('tr', null, H('thead', null, t)); H('th', null, hr, '');
+    cols.forEach(c => H('th', null, hr, c[0]));
+    const tb = H('tbody', null, t);
+    Toy.WORDS.forEach((w, i) => {
+      const tr = H('tr', null, tb); H('th', { scope: 'row' }, tr, w);
+      ps.forEach((p, j) => { const td = H('td', { class: 'c' + j + (tops[j] === i ? ' top' : '') }, tr); H('span', { class: 'pfill', style: `width:${(p[i] * 100).toFixed(1)}%` }, H('span', { class: 'pbar' }, td)); H('span', { class: 'pv' }, td, Math.round(p[i] * 100) + '%'); });
+    });
+    const zA = Toy.logits(r.act), zJ = Toy.logits(r.J), zQ = Toy.logits([r.Q[0] / 2, r.Q[1] / 2]);
+    let mx = 1e-9; [zA, zJ, zQ].forEach(z => z.forEach(v => { mx = Math.max(mx, Math.abs(v)); }));
+    const h2 = $('#toy-split'); clear(h2);
+    const t2 = H('table', { class: 'lb' }, h2), h2r = H('tr', null, H('thead', null, t2)); H('th', null, h2r, '');
+    ['model', 'J-lens', 'Q-lens (bend)'].forEach(s => H('th', null, h2r, s));
+    const tb2 = H('tbody', null, t2);
+    Toy.WORDS.forEach((w, i) => {
+      const tr = H('tr', null, tb2); H('th', { scope: 'row' }, tr, w);
+      [zA, zJ, zQ].forEach((z, j) => {
+        const v = z[i], td = H('td', { class: 'l' + j }, tr), bar = H('span', { class: 'dbar' }, td), wd = Math.abs(v) / mx * 50;
+        H('span', { class: 'dfill', style: `left:${v < 0 ? 50 - wd : 50}%;width:${wd.toFixed(1)}%` }, bar);
+        H('span', { class: 'pv' }, td, (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2));
+      });
+    });
+  }
+  function drawToyChain(r) {
+    const host = $('#toy-chain'), W = host.clientWidth, Hh = Math.round(Math.min(230, Math.max(170, W * 0.36)));
+    const sv = svgIn(host, W, Hh, 'The bend Q split into one arrow per block, laid end to end');
+    const len = r.chain.reduce((a, v) => a + Math.hypot(v[0], v[1]), 0), net = Math.hypot(r.Q[0], r.Q[1]);
+    const o = $('#toy-chain-out');
+    if (len < 1e-12) { o.textContent = 'This model is straight: there is no bend to split.'; return; }
+    drawChain(sv, r.chain, W, Hh, 16, 'j', 'q');
+    o.innerHTML = `${r.chain.length} block${r.chain.length > 1 ? 's' : ''}, laid end to end: the chain is <b>${times(len / Math.max(net, 1e-15))}</b> as long as the net bend Q. ` + (len / net > 1.5 ? 'Much of the bending cancels.' : 'Here the blocks mostly agree.');
+  }
+  function text(r) {
+    const size = Math.hypot(st.rel[0], st.rel[1]), W = Toy.WORDS, toGo = Toy.NB - st.p;
+    if (size < 0.005) { out.innerHTML = '<div>No push yet. Drag on the pad.</div>'; return; }
+    const B = r.base, act = [B[0] + r.act[0], B[1] + r.act[1]], lj = [B[0] + r.J[0], B[1] + r.J[1]], lq = [lj[0] + r.Q[0] / 2, lj[1] + r.Q[1] / 2];
+    const ta = Toy.top(act), tj = Toy.top(lj), tq = Toy.top(lq), tb = Toy.top(B);
+    const an = Math.hypot(r.act[0], r.act[1]) || 1e-30;
+    const eJ = Math.hypot(act[0] - lj[0], act[1] - lj[1]) / an, eQ = Math.hypot(act[0] - lq[0], act[1] - lq[1]) / an;
+    const tr = Toy.trust(st.p, dir(), 0.1), ft = t => t >= 1.5 ? 'beyond a 150%' : 'a ' + Math.round(t * 100) + '%';
+    const mark = k => k === ta ? '<span class="ok">✓ right</span>' : '<span class="no">✗ wrong</span>';
+    out.innerHTML = `<div>A <b>${Math.round(size * 100)}%</b> push with <b>${toGo}</b> block${toGo > 1 ? 's' : ''} to go. Without it the model says <b>${W[tb]}</b>; now it says <b>${W[ta]}</b>.</div>
+<div>J-lens says <b>${W[tj]}</b> ${mark(tj)} · J + Q says <b>${W[tq]}</b> ${mark(tq)}</div>
+<div>Error in the predicted output change: J <b>${pct(eJ)}</b> · J + Q <b>${pct(eQ)}</b></div>
+<div class="muted">In this direction J stays within 10% up to ${ft(tr[0])} push, and J + Q up to ${ft(tr[1])} push.</div>`;
+  }
+  function update() {
+    st.p = Toy.NB - +kIn.value;
+    const hp = Toy.stateAt(st.p), L = Math.hypot(hp[0], hp[1]), d = [st.rel[0] * L, st.rel[1] * L];
+    const r = Toy.read(st.p, d, true);
+    drawPad(); drawPlane(r, d); drawBars(r); drawToyChain(r); text(r);
+  }
+  kIn.addEventListener('input', () => { $('#toy-kv').textContent = kIn.value; st.p = Toy.NB - +kIn.value; calib(); update(); });
+  gIn.addEventListener('input', () => { Toy.g = +gIn.value / 100; $('#toy-gv').textContent = Toy.g.toFixed(2).replace(/0$/, ''); Toy.rescale(); calib(); update(); });
+  const tries = {
+    nudge() { const u = dir(); st.rel = [u[0] * 0.1, u[1] * 0.1]; },
+    shove() { const u = dir(); st.rel = [u[0] * 0.9, u[1] * 0.9]; },
+    flip() { st.rel = [-st.rel[0], -st.rel[1]]; },
+    straight() { gIn.value = 0; Toy.g = 0; },
+    early() { kIn.value = 12; },
+    late() { kIn.value = 2; },
+    lensflip() { const f = Toy.findFlip(Toy.NB - +kIn.value); if (f) { st.rel = f; msg.textContent = 'Found one: the J-lens names the wrong word here, and J + Q fixes it.'; } else msg.textContent = 'No lens flip at this depth. Try more blocks to go, or more bendiness.'; },
+    new() { st.seed += 1; Toy.init(st.seed); }
+  };
+  fig.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', () => {
+    msg.textContent = ''; tries[b.getAttribute('data-try')]();
+    $('#toy-kv').textContent = kIn.value; $('#toy-gv').textContent = (+gIn.value / 100).toFixed(2).replace(/0$/, '');
+    Toy.rescale(); st.p = Toy.NB - +kIn.value; calib(); update();
+  }));
+  calib();
+  watch(fig, update);
+}
+
+// ---------- E2: Taylor error at the output, real models ----------
+function initE2() {
+  const host = $('#e2-chart'), tip = tipper(host), out = $('#e2-out');
+  const models = Object.keys(D.e2), st = { m: models.indexOf('Qwen3.8-27B') >= 0 ? 'Qwen3.8-27B' : models[0], a: 1, tn: 'iso' };
+  seg($('#e2-model'), models.map(m => [m, m]), st.m, v => { st.m = v; draw(); });
+  seg($('#e2-alpha'), D.e2[st.m].alphas.map((a, i) => [i, Math.round(a * 100) + '%']), st.a, v => { st.a = v; draw(); });
+  seg($('#e2-type'), [['iso', 'random'], ['data', 'real-state']], st.tn, v => { st.tn = v; draw(); });
+  function draw() {
+    const W = host.clientWidth, Hh = Math.round(Math.max(250, Math.min(340, W * 0.6))), M = D.e2[st.m];
+    const rows = Object.keys(M.src).map(s => { const e = M.src[s]; return { s, k: e.k, J: e[st.tn].lin[st.a], Q: e[st.tn].quad[st.a] }; }).sort((a, b) => a.k - b.k);
+    let lo = Infinity, hi = 0; rows.forEach(r => [r.J, r.Q].forEach(v => { lo = Math.min(lo, v[0], v[1]); hi = Math.max(hi, v[0], v[2]); }));
+    lo = Math.pow(10, Math.floor(Math.log10(Math.max(lo, 1e-4)))); hi = Math.pow(10, Math.ceil(Math.log10(Math.max(hi * 1.01, 1.5))));
+    const ml = 56, mr = 14, mt = 14, mb = 42;
+    const sv = svgIn(host, W, Hh, `${st.m}: error of J and of J + Q against blocks between push and output`);
+    const x = lin(0, M.nl, ml, W - mr), y = logs(lo, hi, Hh - mb, mt);
+    for (let p = Math.round(Math.log10(lo)); p <= Math.round(Math.log10(hi)); p++) {
+      const v = Math.pow(10, p), yy = y(v);
+      S('line', { x1: ml, x2: W - mr, y1: yy, y2: yy, class: p === 0 ? 'ref' : 'grid' }, sv);
+      S('text', { x: ml - 6, y: yy + 4, class: 'ax', 'text-anchor': 'end' }, sv, decPct(v));
+    }
+    S('text', { x: W - mr, y: y(1) - 6, class: 'ax', 'text-anchor': 'end' }, sv, 'error as big as the change itself');
+    S('line', { x1: ml, x2: W - mr, y1: Hh - mb, y2: Hh - mb, class: 'axis' }, sv);
+    const step = M.nl > 40 ? 10 : 5;
+    for (let t = 0; t <= M.nl; t += step) S('text', { x: x(t), y: Hh - mb + 17, class: 'ax', 'text-anchor': 'middle' }, sv, t);
+    S('text', { x: (ml + W - mr) / 2, y: Hh - 5, class: 'ax', 'text-anchor': 'middle' }, sv, 'blocks between push and output');
+    [['J', 'j'], ['Q', 'q']].forEach(([key, c]) => S('polygon', { points: poly(rows.map(r => [x(r.k), y(r[key][2])]).concat(rows.map(r => [x(r.k), y(r[key][1])]).reverse())), class: 'b-' + c }, sv));
+    [['J', 'j'], ['Q', 'q']].forEach(([key, c]) => {
+      S('polyline', { points: poly(rows.map(r => [x(r.k), y(r[key][0])])), class: 's-' + c, 'stroke-width': 2.5 }, sv);
+      rows.forEach(r => S('circle', { cx: x(r.k), cy: y(r[key][0]), r: 4.5, class: 'f-' + c + ' ring' }, sv));
+    });
+    rows.forEach((r, i) => {
+      const xl = i ? (x(rows[i - 1].k) + x(r.k)) / 2 : ml, xr = i < rows.length - 1 ? (x(r.k) + x(rows[i + 1].k)) / 2 : W - mr;
+      const hit = S('rect', { x: xl, y: mt, width: Math.max(1, xr - xl), height: Hh - mt - mb, class: 'hit' }, sv);
+      const g = r.J[0] / r.Q[0];
+      const show = () => tip.show(x(r.k), Math.min(y(r.J[0]), y(r.Q[0])), `<b>${r.k} blocks to go</b> (push after block ${r.s})<br><span class="tj">J</span> ${pct(r.J[0])} <span class="ci">[${pct(r.J[1])}–${pct(r.J[2])}]</span><br><span class="tq">J + Q</span> ${pct(r.Q[0])} <span class="ci">[${pct(r.Q[1])}–${pct(r.Q[2])}]</span><br>J + Q is ${g >= 1 ? times(g) + ' better' : times(1 / g) + ' worse'}`);
+      hit.addEventListener('pointerenter', show); hit.addEventListener('pointermove', show); hit.addEventListener('pointerleave', () => tip.hide());
+    });
+    const n = rows[0], f = rows[rows.length - 1], gn = n.J[0] / n.Q[0];
+    out.innerHTML = `With <b>${n.k}</b> blocks to go, the straight line is off by ${pct(n.J[0])} and J + Q by ${pct(n.Q[0])}, so J + Q is <b>${gn >= 1 ? times(gn) + ' better' : times(1 / gn) + ' worse'}</b>. With <b>${f.k}</b> blocks to go, J is off by ${pct(f.J[0])} and J + Q by ${pct(f.Q[0])}.`;
+  }
+  watch(host, draw);
+}
+
+// ---------- E3: |Q|/|J| against blocks traversed ----------
+function initE3() {
+  const host = $('#e3-chart'), tip = tipper(host), out = $('#e3-out'), kIn = $('#e3-k'), E = D.e3;
+  const st = { tn: 0, on: E.models.map(() => true) }, looped = i => i >= 4;
+  const kmax = Math.max.apply(null, E.pts.map(p => p[3]));
+  kIn.max = kmax;
+  seg($('#e3-type'), [[0, 'random directions'], [1, 'real-state directions']], 0, v => { st.tn = v; draw(); });
+  const chips = $('#e3-chips');
+  E.models.forEach((m, i) => {
+    const b = H('button', { type: 'button', class: 'chip', 'aria-pressed': 'true' }, chips); H('span', { class: 'dot m' + i }, b);
+    b.appendChild(document.createTextNode(m));
+    b.addEventListener('click', () => { st.on[i] = !st.on[i]; b.setAttribute('aria-pressed', String(st.on[i])); draw(); });
+  });
+  const vals = E.pts.map(p => p[4]).filter(v => v > 0);
+  const lo = Math.pow(10, Math.floor(Math.log10(Math.min.apply(null, vals)))), hi = Math.pow(10, Math.ceil(Math.log10(Math.max.apply(null, vals))));
+  function fitAt(i, k) { const f = E.fits[E.models[i]][st.tn ? 'data' : 'iso']; return Math.exp(f[3] + f[0] * k); }
+  function draw() {
+    const W = host.clientWidth, Hh = Math.round(Math.max(260, Math.min(360, W * 0.62))), K = +kIn.value;
+    $('#e3-kv').textContent = K;
+    const pts = E.pts.filter(p => p[2] === st.tn && st.on[p[0]] && p[4] > 0);
+    const ml = 44, mr = 14, mt = 14, mb = 42;
+    const sv = svgIn(host, W, Hh, 'Size of the bend relative to the straight line, against blocks traversed, for seven models');
+    const x = lin(0, kmax + 2, ml, W - mr), y = logs(lo, hi, Hh - mb, mt);
+    for (let p = Math.round(Math.log10(lo)); p <= Math.round(Math.log10(hi)); p++) {
+      const v = Math.pow(10, p), yy = y(v);
+      S('line', { x1: ml, x2: W - mr, y1: yy, y2: yy, class: 'grid' }, sv);
+      S('text', { x: ml - 6, y: yy + 4, class: 'ax', 'text-anchor': 'end' }, sv, v >= 1 ? num(v) : String(v));
+    }
+    S('line', { x1: ml, x2: W - mr, y1: Hh - mb, y2: Hh - mb, class: 'axis' }, sv);
+    for (let t = 0; t <= kmax; t += 10) S('text', { x: x(t), y: Hh - mb + 17, class: 'ax', 'text-anchor': 'middle' }, sv, t);
+    S('text', { x: (ml + W - mr) / 2, y: Hh - 5, class: 'ax', 'text-anchor': 'middle' }, sv, 'blocks the push passes through');
+    S('text', { x: ml + 4, y: mt + 10, class: 'ax' }, sv, '|Q| / |J|');
+    E.models.forEach((m, i) => {
+      if (looped(i) || !st.on[i]) return;
+      const ks = pts.filter(p => p[0] === i).map(p => p[3]); if (!ks.length) return;
+      const k0 = Math.min.apply(null, ks), k1 = Math.max.apply(null, ks);
+      S('line', { x1: x(k0), y1: y(fitAt(i, k0)), x2: x(k1), y2: y(fitAt(i, k1)), class: 'fit sm' + i }, sv);
+    });
+    S('line', { x1: x(K), x2: x(K), y1: mt, y2: Hh - mb, class: 'mark' }, sv);
+    pts.forEach(p => S('circle', { cx: x(p[3]), cy: y(p[4]), r: looped(p[0]) ? 4 : 3.5, class: looped(p[0]) ? 'hollow sm' + p[0] : 'fm' + p[0] + ' ring' }, sv));
+    const ov = S('rect', { x: ml, y: mt, width: W - ml - mr, height: Hh - mt - mb, class: 'hit' }, sv);
+    ov.addEventListener('pointermove', ev => {
+      const rc = sv.getBoundingClientRect(), mx = ev.clientX - rc.left, my = ev.clientY - rc.top; let best = null, bd = 300;
+      pts.forEach(p => { const dx = x(p[3]) - mx, dy = y(p[4]) - my, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; best = p; } });
+      if (best) tip.show(x(best[3]), y(best[4]), `<b>${E.models[best[0]]}</b><br>push after block ${best[1]}, read ${best[3]} blocks later<br>|Q|/|J| = ${best[4].toFixed(2)}`); else tip.hide();
+    });
+    ov.addEventListener('pointerleave', () => tip.hide());
+    const parts = [], qw = [];
+    E.models.forEach((m, i) => {
+      if (!st.on[i]) return;
+      const mine = E.pts.filter(p => p[0] === i && p[2] === st.tn);
+      if (!looped(i)) { if (K <= Math.max.apply(null, mine.map(p => p[3]))) { const v = fitAt(i, K); qw.push(v); parts.push(`${m} <b>${v.toFixed(1)}</b>`); } }
+      else { const near = mine.filter(p => Math.abs(p[3] - K) <= 2).map(p => p[4]).sort((a, b) => a - b); if (near.length) parts.push(`${m} <b>${near[(near.length - 1) >> 1].toFixed(1)}</b>`); }
+    });
+    if (!parts.length) { out.textContent = 'No selected model reaches this many blocks.'; return; }
+    const avg = qw.length ? qw.reduce((a, b) => a + b, 0) / qw.length : null;
+    out.innerHTML = `|Q|/|J| after <b>${K}</b> blocks: ` + parts.join(' · ') + '.' + (avg ? ` <span class="muted">At a 10% push, that makes the Qwen bend about ${pct(0.05 * avg)} the size of the straight-line part (½ × 0.1 × |Q|/|J|).</span>` : '');
+  }
+  kIn.addEventListener('input', draw);
+  watch(host, draw);
+}
+
+// ---------- E4: the cancellation chain, real lengths ----------
+function initE4() {
+  const L = D.e4.L, N = L.length, sum = L.reduce((a, b) => a + b, 0), yard = sum / Math.sqrt(L.reduce((a, b) => a + b * b, 0));
+  const real = D.e4.ci_case || D.e4.ci_med;
+  const angs = s => { const r = mulberry32(s); return L.map(() => (r() * 2 - 1) * Math.PI); };
+  const ratio = (R, a) => { let X = 0, Y = 0; for (let i = 0; i < N; i++) { const t = (1 - a) * R[i]; X += L[i] * Math.cos(t); Y += L[i] * Math.sin(t); } return sum / Math.max(1e-12, Math.hypot(X, Y)); };
+  let R = angs(1); for (let s = 1; s < 3000; s++) { const Rs = angs(s); if (Math.abs(ratio(Rs, 0) - yard) / yard < 0.01) { R = Rs; break; } }
+  let aStar = 0; for (let i = 0; i <= 1000; i++) { if (ratio(R, i / 1000) <= real) { aStar = i / 1000; break; } }
+  const aIn = $('#e4-a'), host = $('#e4-chart'), sc = $('#e4-scale'), out = $('#e4-out');
+  let revealed = false;
+  $('#e4-go').addEventListener('click', () => { revealed = true; aIn.value = Math.round(Math.sqrt(aStar) * 100); draw(); });
+  aIn.addEventListener('input', draw);
+  function draw() {
+    const s = +aIn.value / 100, a = s * s, W = host.clientWidth, Hh = Math.round(Math.min(300, Math.max(200, W * 0.45)));
+    $('#e4-av').textContent = Math.round(s * 100) + '%';
+    const vecs = L.map((l, i) => [l * Math.cos((1 - a) * R[i]), l * Math.sin((1 - a) * R[i])]);
+    const sv = svgIn(host, W, Hh, `${N} block bends laid end to end; the blue arrow is the net bend`);
+    drawChain(sv, vecs, W, Hh, 16, 'j', 'q');
+    const rr = ratio(R, a), H2 = 74, sv2 = svgIn(sc, W, H2, 'Scale of chain length over net bend');
+    const ml = 16, mr = 16, x = lin(1, 8, ml, W - mr), yy = 34;
+    S('line', { x1: ml, x2: W - mr, y1: yy, y2: yy, class: 'axis', 'stroke-width': 2 }, sv2);
+    [1, 2, 3, 4, 5, 6, 7, 8].forEach(t => { S('line', { x1: x(t), x2: x(t), y1: yy - 4, y2: yy + 4, class: 'axis' }, sv2); S('text', { x: x(t), y: yy + 18, class: 'ax', 'text-anchor': 'middle' }, sv2, t + '×'); });
+    S('text', { x: x(1), y: yy - 12, class: 'ax', 'text-anchor': 'start' }, sv2, 'all agree');
+    S('circle', { cx: x(yard), cy: yy, r: 6, class: 'base-pt' }, sv2);
+    S('text', { x: x(yard), y: yy - 12, class: 'ax', 'text-anchor': 'middle' }, sv2, `unrelated ${times(yard)}`);
+    S('polygon', { points: `${x(Math.min(rr, 8))},${yy + 26} ${x(Math.min(rr, 8)) - 6},${yy + 36} ${x(Math.min(rr, 8)) + 6},${yy + 36}`, class: 'f-j' }, sv2);
+    if (revealed) { S('circle', { cx: x(real), cy: yy, r: 6, class: 'f-q ring' }, sv2); S('text', { x: x(real) - 8, y: yy - 12, class: 'ax', 'text-anchor': 'end' }, sv2, `the model ${times(real)}`); }
+    out.innerHTML = `At ${Math.round(s * 100)}% agreement, the chain is <b>${times(rr)}</b> as long as the net bend (orange marker).` +
+      (revealed ? ` <b>The real model:</b> ${times(real)} for this push (median over 64 cases: ${times(D.e4.ci_med)}). Unrelated directions would give ${times(D.e4.yard_med)}. The blocks agree only a little more than chance.` : ' Set the slider where you think the model sits, then reveal.');
+  }
+  watch(host, draw);
+}
+
+// ---------- E5: how many pieces? ----------
+function initE5() {
+  const srcs = Object.keys(D.e5).sort((a, b) => +a - +b);
+  const LV = [['block', 'blocks'], ['site', 'sites (norm, attention or MLP)'], ['heads', 'attention heads'], ['neurons', 'MLP neurons']];
+  const names = { block: 'blocks', site: 'sites', heads: 'attention heads', neurons: 'MLP neurons' };
+  const st = { s: srcs.indexOf('8') >= 0 ? '8' : srcs[0], lv: 'heads', shown: false };
+  const gIn = $('#e5-g'), host = $('#e5-chart'), out = $('#e5-out');
+  seg($('#e5-level'), LV, st.lv, v => { st.lv = v; st.shown = false; draw(); });
+  seg($('#e5-src'), srcs.map(s => [s, String(D.e5[s].blocks)]), st.s, v => { st.s = v; st.shown = false; draw(); });
+  gIn.addEventListener('input', draw);
+  $('#e5-go').addEventListener('click', () => { st.shown = true; draw(); });
+  function draw() {
+    const E = D.e5[st.s], lv = E.levels[st.lv], N = lv.N, g = Math.max(1, Math.round(Math.exp(+gIn.value / 1000 * Math.log(N))));
+    $('#e5-q').textContent = `How many of the ${num(N)} ${names[st.lv]} does it take to rebuild the bend to within 10%?`;
+    $('#e5-gv').textContent = `${num(g)} (${pct(g / N)})`;
+    const W = host.clientWidth, Hh = Math.round(Math.max(210, Math.min(280, W * 0.45))), ml = 46, mr = 16, mt = 14, mb = 40;
+    const sv = svgIn(host, W, Hh, 'What is left of the bend after keeping the n biggest pieces');
+    const x = logs(1, N, ml, W - mr), y = lin(0, 1, Hh - mb, mt);
+    [0, 0.25, 0.5, 0.75, 1].forEach(v => { S('line', { x1: ml, x2: W - mr, y1: y(v), y2: y(v), class: 'grid' }, sv); S('text', { x: ml - 6, y: y(v) + 4, class: 'ax', 'text-anchor': 'end' }, sv, Math.round(v * 100) + '%'); });
+    S('line', { x1: ml, x2: W - mr, y1: y(0.1), y2: y(0.1), class: 'ref' }, sv);
+    S('text', { x: W - mr, y: y(0.1) - 5, class: 'ax', 'text-anchor': 'end' }, sv, 'target: within 10%');
+    for (let p = 0; Math.pow(10, p) <= N; p++) S('text', { x: x(Math.pow(10, p)), y: Hh - mb + 17, class: 'ax', 'text-anchor': 'middle' }, sv, num(Math.pow(10, p)));
+    S('text', { x: (ml + W - mr) / 2, y: Hh - 5, class: 'ax', 'text-anchor': 'middle' }, sv, `biggest pieces kept (of ${num(N)})`);
+    S('text', { x: ml + 4, y: mt + 10, class: 'ax' }, sv, 'bend still missing');
+    S('line', { x1: x(g), x2: x(g), y1: mt, y2: Hh - mb, class: 's-j', 'stroke-width': 2, 'stroke-dasharray': '5 4' }, sv);
+    S('text', { x: x(g) + (x(g) > W - 90 ? -5 : 5), y: Hh - mb - 6, class: 'ax', 'text-anchor': x(g) > W - 90 ? 'end' : 'start' }, sv, 'your guess');
+    if (!st.shown) { out.innerHTML = 'Make a guess, then press Reveal.'; return; }
+    const cur = lv.n.map((n, i) => [n, lv.err[i]]).concat([[lv.n50, 0.5], [lv.n90, 0.1], [N, 0]]).sort((a, b) => a[0] - b[0]);
+    S('polyline', { points: poly(cur.map(c => [x(Math.max(1, c[0])), y(Math.min(1, c[1]))])), class: 's-q', 'stroke-width': 2.5 }, sv);
+    cur.forEach(c => S('circle', { cx: x(Math.max(1, c[0])), cy: y(Math.min(1, c[1])), r: 3.5, class: 'f-q ring' }, sv));
+    S('circle', { cx: x(lv.n90), cy: y(0.1), r: 6, class: 'f-q ring' }, sv);
+    const n90 = lv.n90, f = g / n90;
+    const verdict = f > 0.67 && f < 1.5 ? '<span class="ok">close!</span>' : f < 1 ? `${times(1 / f)} too few` : `${times(f)} too many`;
+    out.innerHTML = `It takes <b>${num(n90)}</b> of ${num(N)} ${names[st.lv]} (${pct(n90 / N)}, median over 64 cases). Your guess, ${num(g)}, is ${verdict}. The single biggest piece makes only <b>${pct(E.top[st.lv][0])}</b> of the bend.` +
+      (st.lv === 'block' ? ` To rebuild the whole arrow of Q (direction as well as length) to within 10%, it takes <b>${num(E.vec_n90[0])}</b> of ${N} blocks.` : '');
+  }
+  watch(host, draw);
+}
+
+// ---------- E6: two quadratics ----------
+function initE6() {
+  const aIn = $('#e6-a'), bIn = $('#e6-b'), host = $('#e6-chart');
+  const sg = v => (v < 0 ? '− ' : '+ ') + Math.abs(v).toFixed(2);
+  function draw() {
+    const a = +aIn.value, b = +bIn.value, c2 = a + b, c3 = 2 * a * b, c4 = a * a * b;
+    $('#e6-av').textContent = a.toFixed(2); $('#e6-bv').textContent = b.toFixed(2);
+    $('#e6-poly').innerHTML = `g(f(x)) = x <span class="t2">${sg(c2)} x²</span> <span class="t3">${sg(c3)} x³</span> ${sg(c4)} x⁴`;
+    $('#e6-c2').innerHTML = `<b>${c2.toFixed(2)}</b> = ${a.toFixed(2)} + ${b.toFixed(2)}<br>Second order: each layer's own bend, added. One layer at a time explains it.`;
+    $('#e6-c3').innerHTML = `<b>${c3.toFixed(2)}</b> = 2 × ${a.toFixed(2)} × ${b.toFixed(2)}<br>Third order: the second layer bending the first layer's bend. ${Math.abs(c3) < 1e-9 ? 'Zero, because one layer is straight.' : 'It needs both layers at once.'}`;
+    const W = host.clientWidth, Hh = Math.round(Math.max(200, Math.min(270, W * 0.45))), ml = 14, mr = 14, mt = 10, mb = 26, X = 1.2;
+    const xs = []; for (let i = 0; i <= 120; i++) xs.push(-X + 2 * X * i / 120);
+    const act = xs.map(v => twoQuad(a, b, v)), o2 = xs.map(v => v + c2 * v * v), o3 = xs.map((v, i) => o2[i] + c3 * v * v * v);
+    let lo = Math.min(Math.min.apply(null, act), -X), hi = Math.max(Math.max.apply(null, act), X); const pd = (hi - lo) * 0.06; lo -= pd; hi += pd;
+    const sv = svgIn(host, W, Hh, 'Two stacked quadratic layers and their first, second and third order readings');
+    const x = lin(-X, X, ml, W - mr), y = lin(lo, hi, Hh - mb, mt);
+    S('line', { x1: ml, x2: W - mr, y1: y(0), y2: y(0), class: 'axis' }, sv); S('line', { x1: x(0), x2: x(0), y1: mt, y2: Hh - mb, class: 'axis' }, sv);
+    S('text', { x: W - mr, y: Hh - 6, class: 'ax', 'text-anchor': 'end' }, sv, 'x →');
+    const g = clipRect(sv, ml, mt, W - ml - mr, Hh - mt - mb), P = arr => poly(xs.map((v, i) => [x(v), y(arr[i])]));
+    S('polyline', { points: P(xs), class: 's-j', 'stroke-width': 2.25 }, g);
+    S('polyline', { points: P(o2), class: 's-q', 'stroke-width': 2.25 }, g);
+    S('polyline', { points: P(o3), class: 's-navy', 'stroke-width': 2.25, 'stroke-dasharray': '6 4' }, g);
+    S('polyline', { points: P(act), class: 's-act', 'stroke-width': 2.75 }, g);
+  }
+  [aIn, bIn].forEach(i => i.addEventListener('input', draw));
+  watch(host, draw);
+}
+
+// ---------- E7: the real third-order split ----------
+function initE7() {
+  const models = Object.keys(D.c5).filter(m => Object.keys(D.c5[m].split).length);
+  if (!models.length) { $('#e7').hidden = true; return; }
+  const st = { m: models[0], tn: 'iso', a: '0.05' }, host = $('#e7-chart'), out = $('#e7-out');
+  seg($('#e7-model'), models.map(m => [m, m]), st.m, v => { st.m = v; draw(); table(); });
+  seg($('#e7-type'), [['iso', 'random'], ['data', 'real-state']], st.tn, v => { st.tn = v; draw(); table(); });
+  seg($('#e7-alpha'), [['0.05', '5%'], ['0.1', '10%'], ['0.2', '20%']], st.a, v => { st.a = v; table(); });
+  const parts = [['self', 'j'], ['within_block', 'qlight'], ['between_block', 'q']];
+  function draw() {
+    const C = D.c5[st.m], srcs = Object.keys(C.split).sort((a, b) => +a - +b).filter(s => C.split[s][st.tn]);
+    const W = host.clientWidth, row = 38, ml = 112, mr = 12, Hh = srcs.length * row + 26;
+    const sv = svgIn(host, W, Hh, 'Shares of the third-order term: self, cross inside a block, cross between blocks');
+    const x = lin(0, 1, ml, W - mr);
+    [0, 0.5, 1].forEach(v => { S('line', { x1: x(v), x2: x(v), y1: 4, y2: Hh - 20, class: v === 0.5 ? 'ref' : 'grid' }, sv); S('text', { x: x(v), y: Hh - 6, class: 'ax', 'text-anchor': 'middle' }, sv, Math.round(v * 100) + '%'); });
+    srcs.forEach((s, i) => {
+      const sp = C.split[s][st.tn], tot = parts.reduce((a, p) => a + (sp[p[0]] || 0), 0) || 1, yy = 8 + i * row;
+      S('text', { x: ml - 8, y: yy + 17, class: 'ax', 'text-anchor': 'end' }, sv, `push after block ${s}`);
+      let acc = 0;
+      parts.forEach(([k, c]) => {
+        const v = (sp[k] || 0) / tot, x0 = x(acc), w = Math.max(0, x(acc + v) - x0 - 2), ink = c === 'qlight' ? 'var(--ink)' : 'var(--surface)';
+        S('rect', { x: x0, y: yy, width: w, height: 24, rx: 3, style: `fill:var(--${c === 'qlight' ? 'qlight' : c})` }, sv);
+        if (w > 34) S('text', { x: x0 + w / 2, y: yy + 16, 'text-anchor': 'middle', style: `font-size:11.5px;font-weight:600;fill:${ink}` }, sv, Math.round(v * 100) + '%');
+        acc += v;
+      });
+    });
+    out.innerHTML = C.pooled != null ? `Pooled over every push depth and direction, the median between-block share is <b>${pct(C.pooled)}</b> for ${st.m}. Bars show means per push depth.` : '';
+  }
+  function table() {
+    const C = D.c5[st.m], host2 = $('#e7-table'); clear(host2);
+    const srcs = Object.keys(C.large).sort((a, b) => +a - +b).filter(s => C.large[s][st.tn] && C.large[s][st.tn][st.a]);
+    if (!srcs.length) { host2.textContent = 'No large-step run for this setting.'; return; }
+    const t = H('table', { class: 'data' }, host2), hr = H('tr', null, H('thead', null, t));
+    ['push after block', 'J', 'J + Q', 'J + Q + T', 'J + Q + T (single pieces only)'].forEach(s => H('th', null, hr, s));
+    const tb = H('tbody', null, t);
+    srcs.forEach(s => { const r = C.large[s][st.tn][st.a], tr = H('tr', null, tb); [s, pct(r.J), pct(r.JQ), pct(r.JQT), pct(r.JQT_self)].forEach((v, j) => { const td = H('td', null, tr, v); if (j === 3 && r.JQT < r.JQ) td.style.fontWeight = '700'; }); });
+  }
+  watch(host, draw); table();
+}
+
+fills(); initE1(); initToy(); initE2(); initE3(); initE4(); initE5(); initE6(); initE7();
+})();
+</script>
+<script>
+// The running example at the top: real top-5 tokens and Beijing−Paris logit gaps from the swap table in section 06.
+(function () {
+  var R = [
+    { l: '0.25', t: ['Paris', '\\n', '______', 'what', '____'], g: -9.77 },
+    { l: '0.5', t: ['Paris', '\\n', '______', 'what', '____'], g: -6.53 },
+    { l: '0.75', t: ['Beijing', 'Bangkok', '\\n', '______', 'what'], g: 5.17 },
+    { l: '1', t: ['Beijing', '\\n', 'what', 'Bangkok', '______'], g: 9.85 },
+    { l: '2', t: ['Beijing', '\\n', 'what', '__', '______'], g: 12.10 }
+  ], E = { l: '1', t: ['Vienna', '\\n', 'what', '______', '...'], g: -3.00 };
+  var s = document.getElementById('h-l'), ck = document.getElementById('h-early');
+  var lo = -10, hi = 12.5, z = (0 - lo) / (hi - lo) * 100;
+  function draw() {
+    var early = ck.checked, r = early ? E : R[+s.value];
+    s.disabled = early;
+    document.getElementById('h-lv').textContent = early ? '1' : r.l;
+    var a = document.getElementById('h-ans'); a.textContent = r.t[0];
+    a.classList.toggle('flipped', r.t[0] === 'Beijing');
+    var lat = document.getElementById('h-lat');
+    lat.textContent = early ? 'France?' : (r.g > 0 ? 'China' : 'France');
+    var top = document.getElementById('h-top'); top.innerHTML = '';
+    r.t.forEach(function (w) { var c = document.createElement('code'); c.textContent = w; top.appendChild(c); });
+    var x = (r.g - lo) / (hi - lo) * 100, f = document.getElementById('h-gap');
+    f.style.left = Math.min(x, z) + '%'; f.style.width = Math.abs(x - z) + '%';
+    f.style.backgroundColor = r.g > 0 ? 'var(--q)' : 'var(--j)';
+    document.getElementById('h-gv').textContent = 'gap ' + (r.g > 0 ? '+' : '−') + Math.abs(r.g).toFixed(2);
+  }
+  s.addEventListener("input", draw); ck.addEventListener("change", draw); draw();
+})();
+</script>
+</body>
+</html>
