@@ -109,18 +109,20 @@ figure.live iframe{display:block;width:100%;border:0;border-top:1px solid var(--
 .credits{border-top:1px solid var(--rule);margin-top:3em;color:var(--ink-soft);font-size:.92em}
 .credits h2{font-size:1.2em;margin-top:1.4em}
 
-/* wide screens: the contents stick in the left margin, and figures run into the right one */
+/* wide screens: the text stays centred on the page, the contents stick in the left margin,
+   and figures widen evenly on both sides. --fw is the widest figure that leaves room for the contents (2rem + 200px + 24px
+   on the left); the contents sit 24px clear of a figure of that width, so the two never overlap. */
 @media (min-width:1240px){
-  .page{max-width:none;display:grid;grid-template-columns:minmax(var(--gut),1fr) 200px 3rem var(--col) minmax(var(--gut),1fr);padding-left:0;padding-right:0}
-  .page > header,.page > article{grid-column:4}
-  .toc{grid-column:2;grid-row:2;align-self:start;position:sticky;top:1.5rem;border:0;padding:0;margin:0;font-size:.85em}
+  .page{max-width:none;display:grid;grid-template-columns:minmax(var(--gut),1fr) var(--col) minmax(var(--gut),1fr);padding-left:0;padding-right:0;
+    --fw:max(var(--col),min(1000px,100vw - 512px))}
+  .page > header,.page > article{grid-column:2}
+  .toc{grid-column:1;grid-row:2;justify-self:end;width:200px;margin:0 max(3rem,(var(--fw) - var(--col)) / 2 + 24px) 0 0;align-self:start;position:sticky;top:1.5rem;border:0;padding:0;font-size:.85em}
   .toc ol{list-style:none;padding:0;border-left:1px solid var(--rule)}
   .toc li{margin:0}
   .toc a{display:block;padding:.3em 0 .3em .9em;margin-left:-1px;border-left:2px solid transparent;color:var(--ink-soft);line-height:1.3}
   .toc a[aria-current="true"]{color:var(--ink);border-left-color:var(--ink)}
-  figure.wide,figure.img{--w:min(1000px,var(--col) + (100vw - 928px) / 2 - 1.5rem);width:var(--w);margin-left:0}
-  figure.img{--w:min(900px,var(--col) + (100vw - 928px) / 2 - 1.5rem)}
-  figcaption,.chart4 .note{margin-left:0}
+  figure.wide,figure.img{--w:var(--fw);width:var(--w);margin-left:calc((100% - var(--w)) / 2)}
+  figure.img{--w:min(900px,var(--fw))}
 }
 /* phones: interactive figures go edge to edge */
 @media (max-width:700px){
