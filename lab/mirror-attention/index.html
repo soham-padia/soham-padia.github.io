@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mirror Attention — Soham Padia</title>
+<meta name="description" content="What if a word's query had to be its own key? Tying and flipping the query and key in small language models: a live toy head, real attention heads from the models we trained, and what the paper found.">
+<meta name="author" content="Soham Padia">
+<meta name="theme-color" content="#F3F0E8">
+<link rel="icon" type="image/png" sizes="32x32" href="/img/icon/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/img/icon/icon-192.png">
+<link rel="apple-touch-icon" href="/img/icon/apple-touch-icon.png">
+<link rel="canonical" href="https://soham-padia.github.io/lab/mirror-attention/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Soham Padia">
+<meta property="og:url" content="https://soham-padia.github.io/lab/mirror-attention/">
+<meta property="og:title" content="Mirror Attention">
+<meta property="og:description" content="What if a word's question had to be its own answer? Tie the key to the query, or swap the two in a trained model, and watch the heads.">
+<meta property="og:image" content="https://soham-padia.github.io/img/share/plate-2.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Plate II. A sunflower, and a pond that tells it what it wants to hear. Printed in cyanotype.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mirror Attention">
+<meta name="twitter:description" content="What if a word's question had to be its own answer? Tie the key to the query, or swap the two in a trained model, and watch the heads.">
+<meta name="twitter:image" content="https://soham-padia.github.io/img/share/plate-2.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Mirror Attention: a research demo page in the site's paper, ink and EB Garamond, light only.
+   One reading column (680px) for the text; the live pieces (the toy head, the race, every head) run wider (1080px).
+   Arm colours are the paper's: blue normal, orange tied, green sign. Heatmaps use the paper's blues.
+   The toy head comes from the class poster; the real heads, the race and data.json from the "Real Heads" explorer;
+   figures/*.png are rendered from the report's figure PDFs. */
+:root{
+  --bg:#F3F0E8; --surface:#F9F7F2; --ink:#1D3344; --soft:#4E6575; --faint:#6B7E8A; --rule:#DCD5C6; --mask:#ECE7DB;
+  --normal:#2f6fd0; --tied:#ee7733; --sign:#14a085; --acc:#c2410c;
+  --serif:"EB Garamond","Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --col:680px; --wide:1080px;
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--bg);scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.6 var(--serif);font-variant-numeric:lining-nums;-webkit-font-smoothing:antialiased;overflow-x:clip;
+  padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:var(--faint)}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+p{margin:0 0 1em}
+h1,h2,h3{font-weight:400;margin:0;text-wrap:balance}
+b,strong{font-weight:600}
+sub,sup{line-height:0}
+
+.site-top{display:flex;justify-content:space-between;align-items:baseline;gap:.4rem 1rem;flex-wrap:wrap;padding:1.5rem clamp(1.25rem,4vw,4rem) 0;font-size:18px}
+.site-top .name{font-style:italic;text-decoration:none}
+.site-links{display:flex;flex-wrap:wrap;gap:.4rem 1.5rem}
+.site-top [aria-current="page"]{text-decoration-color:currentColor}
+
+.col,.wide{margin-inline:auto;padding-inline:clamp(16px,4vw,32px)}
+.col{max-width:calc(var(--col) + 2 * clamp(16px,4vw,32px))}
+.wide{max-width:calc(var(--wide) + 2 * clamp(16px,4vw,32px))}
+
+/* header */
+.head{padding-top:clamp(2.5rem,8vh,5rem)}
+.kicker{color:var(--soft);font-size:.86em;margin:0 0 .6em}
+h1{font-size:clamp(2.5rem,1.6rem + 3.4vw,3.9rem);line-height:1.02;letter-spacing:-.012em}
+.subtitle{font-size:clamp(1.3rem,1.1rem + .8vw,1.7rem);font-style:italic;color:var(--soft);margin:.25em 0 1em;line-height:1.2}
+.authors{margin:0 0 .2em}
+.affil{color:var(--soft);font-size:.9em;margin:0 0 1.2em}
+.jump{display:flex;flex-wrap:wrap;gap:.3em 1.3em;font-size:.95em;margin:0 0 2.2em;padding:.7em 0;border-block:1px solid var(--rule)}
+.lede{font-size:1.08em}
+.short{margin:1.6em 0 0;display:grid;gap:1em}
+.short div{padding-left:1em;border-left:3px solid var(--c)}
+.short dt{font-size:.8em;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin-bottom:.15em}
+.short dd{margin:0}
+
+/* sections */
+section{padding-top:clamp(3rem,9vh,5rem)}
+h2{font-size:clamp(1.65rem,1.3rem + 1.2vw,2.15rem);line-height:1.12;margin:0 0 .5em;letter-spacing:-.006em}
+h2 .n{color:var(--faint);margin-right:.35em}
+h3{font-size:1.22em;line-height:1.25;margin:1.7em 0 .35em;font-weight:500}
+.quiet{color:var(--soft)}
+.small{font-size:.86em}
+.toy-note{font-size:.88em;color:var(--soft);border-left:3px solid var(--rule);padding-left:.9em;max-width:var(--col)}
+
+/* figures: paper PNGs on white, multiplied into the paper */
+figure{margin:1.6em 0}
+figure.img img{display:block;width:100%;height:auto;mix-blend-mode:multiply}
+figure.img{width:min(900px,100vw - 2rem);margin-left:calc((100% - min(900px,100vw - 2rem)) / 2)}
+figcaption{font-size:.86em;color:var(--soft);margin-top:.6em;line-height:1.45}
+figcaption b{color:var(--ink);font-weight:500}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pair .hm{background:var(--surface);border:1px solid var(--rule);padding:8px}
+.pair .lab{font-size:.82em;line-height:1.35;text-align:center;margin-top:6px;color:var(--soft)}
+.pair .lab .v{display:block;color:var(--ink);font-weight:500}
+.sq{position:relative;width:100%;aspect-ratio:1/1}
+.sq canvas{position:absolute;inset:0;width:100%;height:100%}
+
+/* controls */
+.ctl{display:flex;flex-wrap:wrap;gap:12px 26px;margin:1em 0 1.1em;align-items:flex-end}
+.ctl .lbl,.field .lbl{display:block;font-size:.78em;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin-bottom:5px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.btn{font:inherit;font-size:16px;line-height:1.2;color:var(--ink);background:transparent;border:1px solid var(--rule);border-radius:4px;padding:7px 12px;min-height:38px;cursor:pointer}
+.seg button:hover,.btn:hover{border-color:var(--faint)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg button.arm[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
+.btn.flip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg button:disabled,.btn:disabled{opacity:.35;cursor:not-allowed}
+input[type=range]{flex:1;accent-color:var(--acc);height:30px}
+input[type=text]{width:100%;font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--rule);border-radius:4px;background:var(--surface);color:var(--ink)}
+
+/* the toy head */
+.toy{display:grid;gap:28px;margin-top:1.4em;align-items:start}
+@media(min-width:900px){.toy{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
+.stage{background:var(--surface);border:1px solid var(--rule);padding:16px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 14px}
+.chip{font:inherit;font-size:15px;line-height:1.35;border:1px solid var(--rule);border-radius:3px;padding:2px 7px;min-height:30px;cursor:pointer;background:var(--surface);color:var(--ink)}
+.chip.sel{outline:2.5px solid var(--c);outline-offset:1px}
+.chip.future{opacity:.35}
+.chip.ghost{border-style:dashed;border-color:var(--c);cursor:default;font-weight:600}
+.matrix{position:relative;width:100%;aspect-ratio:1/1;max-width:420px;margin:0 auto;cursor:pointer}
+.matrix>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--soft);margin-top:10px;justify-content:center}
+.legend i{display:inline-block;width:11px;height:11px;vertical-align:-1px;margin-right:5px;border:1px solid var(--rule)}
+.out{border-top:1px solid var(--rule);margin-top:14px;padding-top:12px}
+.out .big{font-size:clamp(1.2rem,1.05rem + .6vw,1.45rem);line-height:1.3}
+.out .why{font-size:.9em;color:var(--soft);margin:6px 0 0}
+.tok{font-weight:600}.ok{color:#14855f;font-weight:600}.bad{color:var(--acc);font-weight:600}
+.side{display:grid;gap:22px;align-content:start}
+.arms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.armc{font:inherit;display:grid;gap:1px;text-align:left;background:transparent;color:var(--ink);border:1px solid var(--rule);border-left:4px solid var(--c);border-radius:0 4px 4px 0;padding:8px 11px;cursor:pointer;min-height:44px}
+.armc[aria-pressed=true]{background:var(--surface);border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.armc .nm{font-weight:600;font-size:17px}
+.armc .k{font-weight:400;font-style:italic;margin-left:.3em}
+.armc .f{font-size:14px;color:var(--soft);line-height:1.35}
+.slide{display:flex;align-items:center;gap:12px}
+.val{font-variant-numeric:tabular-nums;min-width:2.4em;text-align:right;font-weight:600}
+.hint{font-size:14px;color:var(--soft);margin:4px 0 0}
+.meas{border-top:1px solid var(--rule);padding-top:12px}
+.meas h4{font-size:17px;font-weight:600;margin:0 0 8px}
+.mg{margin-bottom:10px}
+.mg>span{font-size:14px;color:var(--soft);display:block;margin-bottom:3px}
+.mr{display:grid;grid-template-columns:4.6em minmax(0,1fr) 4.2em;align-items:center;gap:8px;font-size:14px;opacity:.38}
+.mr.on{opacity:1;font-weight:600}
+.bar{height:10px;background:var(--mask);overflow:hidden}
+.bar i{display:block;height:100%}
+.mr .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* tables */
+table{border-collapse:collapse;width:100%;font-size:.88em;margin:1em 0 .4em}
+th,td{text-align:left;padding:.45em .6em .45em 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:500;color:var(--soft);border-bottom-color:var(--ink)}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;padding-right:1.2em}
+td.num.bad{color:var(--acc)}
+
+/* the race */
+.race{display:grid;gap:18px;margin-top:1em}
+@media(min-width:900px){.race{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr)}}
+.panel{background:var(--surface);border:1px solid var(--rule);padding:14px}
+.panel h4{font-size:17px;font-weight:500;margin:0 0 8px}
+.race .sq{max-width:360px;margin:0 auto}
+.fig{position:relative;height:250px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.slide .stepv{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;min-width:7.5em;text-align:right;font-size:16px}
+
+/* every head */
+.bench{display:grid;gap:22px;align-items:start}
+@media(min-width:940px){.bench{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}}
+.grid{display:grid;grid-template-columns:2.4em repeat(8,minmax(0,1fr));gap:5px;align-items:center}
+.grid .lh,.grid .ll{font-size:13px;color:var(--soft);text-align:center}
+.head{position:relative;border:1.5px solid transparent;border-radius:3px;padding:1px;cursor:pointer;background:none}
+.head canvas{display:block;width:100%;aspect-ratio:1/1;image-rendering:pixelated;border:1px solid var(--rule)}
+.head.sel{border-color:var(--acc)}
+.head .tag{position:absolute;left:2px;right:2px;bottom:2px;font-size:10.5px;line-height:1.2;text-align:center;color:#fff;background:rgba(29,51,68,.8);border-radius:2px;pointer-events:none}
+.key{font-size:14px;color:var(--soft);margin:10px 0 0}
+.bigsq{position:relative;width:100%;aspect-ratio:1/1;max-width:540px;margin:0 auto}
+.bigsq canvas{position:absolute;inset:0;width:100%;height:100%}
+.read{font-size:15px;min-height:2.6em;color:var(--soft);margin:8px 0 4px;text-align:center}
+.meters{display:grid;gap:6px;margin-top:6px}
+.m{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:15px}
+.m .bar{height:10px}
+.m .bar i{background:var(--ink)}
+.m .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.note{font-size:14px;color:var(--soft);margin-top:8px}
+.tries{list-style:none;padding:0;margin:1.2em 0 0;display:grid;gap:6px 26px;grid-template-columns:repeat(auto-fit,minmax(18em,1fr))}
+.tries button{font:inherit;font-size:16px;text-align:left;background:none;border:0;border-left:3px solid var(--c);padding:3px 0 3px 10px;color:var(--ink);cursor:pointer}
+.tries button b{font-weight:600}
+.tries button span{color:var(--soft)}
+
+.one{font-size:1.15em;line-height:1.5;border-left:3px solid var(--ink);padding-left:.9em;margin:.2em 0 1.4em}
+.take{list-style:none;counter-reset:t;padding:0;margin:0;display:grid;gap:1.6em}
+.take li{counter-increment:t;border-left:3px solid var(--c);padding-left:1em}
+.take h3{margin:0 0 .3em;font-size:1.2em}
+.take h3::before{content:counter(t) ". ";color:var(--faint)}
+.take p{margin:0 0 .5em}
+.take .how{font-size:.88em;color:var(--soft);margin:0}
+.take .how span{font-style:italic;color:var(--ink)}
+.take .how a{white-space:nowrap}
+
+footer{margin-top:clamp(3rem,9vh,5rem);padding-block:1.6em 3em;border-top:1px solid var(--rule);font-size:.86em;color:var(--soft)}
+
+@media(max-width:820px){.site-top{padding-top:.9rem;font-size:16px}.site-links{gap:.3rem 1rem}}
+@media(max-width:560px){
+  body{font-size:18px}
+  .arms{grid-template-columns:minmax(0,1fr)}
+  .pair{gap:8px}.pair .hm{padding:4px}
+  .stage,.panel{padding:10px}
+  .grid{gap:3px;grid-template-columns:1.8em repeat(8,minmax(0,1fr))}
+  .head .tag{font-size:8.5px}
+}
+</style>
+</head>
+<body>
+<nav class="site-top" aria-label="Site">
+  <a class="name" href="/">Soham Padia</a>
+  <span class="site-links">
+    <a href="/blog">Notes</a>
+    <a href="/lab/" aria-current="page">Lab</a>
+    <a href="mailto:padia.so@northeastern.edu">Email</a>
+    <a href="https://github.com/soham-padia">GitHub</a>
+    <a href="https://linkedin.com/in/soham-padia">LinkedIn</a>
+    <a href="/talk/">Talk to me about…</a>
+  </span>
+</nav>
+
+<header class="col head">
+  <p class="kicker">Lab · <time datetime="2026-12-10">December 10, 2026</time></p>
+  <h1>Mirror Attention</h1>
+  <p class="subtitle">Tying and flipping the query and key</p>
+  <p class="authors">Soham H. Padia and Yu Zhang</p>
+  <p class="affil">Khoury College of Computer Sciences, Northeastern University · CS 7150 Deep Learning</p>
+  <nav class="jump" aria-label="On this page">
+    <a href="#try">Try it</a><a href="#tying">Tying</a><a href="#wiring">New wiring</a><a href="#flip">Flipping</a><a href="#pythia">Pythia-70M</a><a href="#heads">Every head</a><a href="#why">Takeaways</a>
+  </nav>
+  <p class="lede">When a language model reads, every word decides which earlier words to look at. It does this by matching a <b>query</b> (“what am I looking for?”) against each earlier word's <b>key</b> (“what do I have?”). Models compute the two separately. We asked why, by forcing them to be equal and by swapping them in trained models.</p>
+  <p class="one"><b>In one sentence:</b> queries and keys are separate so a word can look <i>back</i> at the words before it. Take that away and small models get worse; bigger models find another way around. <a href="#why">Takeaways ↓</a></p>
+  <dl class="short">
+    <div style="--c:var(--tied)"><dt>Tying the key to the query</dt><dd>It loses the <b>one-step shift</b>: “my word” matching “your previous word”. Small models simply pay for it. Deep models rebuild the shift in three places, in <b>what heads write out</b>, in the <b>MLPs</b> and in the <b>size of the keys</b>, and grow a new head to help.</dd></div>
+    <div style="--c:var(--ink)"><dt>Flipping a trained model's query and key</dt><dd>It <b>rebuilds</b> them, no faster than from random weights: the rest of the network is the template. <b>Almost every head goes back to its old job.</b> When the rest of the network trains fast, a neighbour can win the race and take the job.</dd></div>
+  </dl>
+</header>
+
+<section id="try">
+  <div class="col">
+    <h2><span class="n">1</span>Try it: a symmetric score cannot point one step back</h2>
+    <p>Pick how the key is made, change the words, and watch where one head looks. Tap a word or a row to choose who is looking.</p>
+    <p class="toy-note">This head is a toy, computed in your browser: one hand-wired head of each type, not a trained model. Each token carries itself and the token before it, and each recipe combines them as its card says. The bars headed “in our trained models” are measured, and so is every other picture and number on this page.</p>
+  </div>
+  <div class="wide">
+    <div class="toy">
+      <div class="stage" id="stage">
+        <div class="seg" id="views" style="margin-bottom:12px">
+          <button data-v="copy" aria-pressed="true">Copy a repeated sequence</button>
+          <button data-v="look" aria-pressed="false">Look one step back</button>
+        </div>
+        <div class="chips" id="chips"></div>
+        <div class="matrix" id="matrix" role="img" aria-label="Attention matrix: each row is a token looking, each column a token looked at"></div>
+        <div class="legend"><span><i style="background:#08306b"></i>attention</span><span><i style="background:#ECE7DB"></i>hidden by the causal mask</span><span>row: who looks · column: who is looked at</span></div>
+        <div class="out" aria-live="polite"><div class="big" id="tbig"></div><p class="why" id="twhy"></p></div>
+      </div>
+      <div class="side">
+        <div class="field"><span class="lbl">How the key is made</span><div class="arms" id="arms"></div></div>
+        <div class="field">
+          <label class="lbl" for="mine">Words</label>
+          <div class="seg" id="presets" style="margin-bottom:8px">
+            <button data-p="random" aria-pressed="true">Random words, twice</button>
+            <button data-p="sentence" aria-pressed="false">the cat sat…</button>
+            <button data-p="harry" aria-pressed="false">Harry Potter…</button>
+            <button data-p="shuffle" aria-pressed="false">New random words</button>
+          </div>
+          <input type="text" id="mine" placeholder="Or type your own, up to 24 words" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="lbl" for="beta">Head sharpness</label>
+          <div class="slide"><input type="range" id="beta" min="1" max="10" step="0.5" value="5"><span class="val" id="betav">5</span></div>
+          <p class="hint">How strongly scores turn into attention. Low: the head spreads out. High: it commits.</p>
+        </div>
+        <div class="meas" id="measured"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tying">
+  <div class="col">
+    <h2><span class="n">2</span>Tying costs most where the model has the least room</h2>
+    <p>We train small GPT-style language models on TinyStories in three versions that differ only in how attention computes its key: the usual separate key (<i>k</i> = <i>W<sub>K</sub>x</i>), a key tied to the query (<i>k</i> = <i>q</i>), and a <b>sign</b> variant, the query with half its coordinates negated (<i>k</i> = <i>Dq</i>).</p>
+    <p>With one vector for both jobs, every word matches itself best, so looking exactly one word back is hard. Previous-word heads stay weak: 0.24 against 0.34 in small models, 0.20 against 0.57 at six layers. In two attention-only layers copying almost stops (0.13 against 0.66) and the loss rises by 0.086 nats; training longer does not close the gap.</p>
+    <figure class="img">
+      <img src="figs/tying.png" width="1520" height="648" alt="Three panels. (a) Loss above normal: tied 0.086, 0.045, 0.028 and tied + sign 0.046, 0.021, 0.010 for two layers without MLP, two layers with MLP and six layers with MLP. (b) Strongest induction head over training at two layers: normal and sign reach about 0.9, tied about 0.6. (c) At six layers all three reach about 0.94.">
+      <figcaption><b>What tying costs.</b> (a) Validation loss above the normal model of the same size, paired by seed (dots: seeds; the attention-only bars are the mean of 3 seeds from our team's runs, width 256). (b, c) The strongest induction head over training, mean of 3 seeds (band: range).</figcaption>
+    </figure>
+    <figure>
+      <div class="pair">
+        <div><div class="hm"><div class="sq"><canvas data-t="m|L2_normal|data|0|0|prev"></canvas></div></div><p class="lab">Normal · best previous-word head<span class="v"></span></p></div>
+        <div><div class="hm"><div class="sq"><canvas data-t="m|L2_tied|data|0|7|prev"></canvas></div></div><p class="lab">Key = query · best previous-word head<span class="v"></span></p></div>
+      </div>
+      <figcaption>Real heads from two-layer models with MLPs, reading “Lily saw a big red ball in the park.” twice. Row = the word looking, column = the word looked at, darker = more attention; the outlined cells are the ones the percentage measures.</figcaption>
+    </figure>
+
+    <h3>Heads turn inward</h3>
+    <p>A head that cannot reach a useful word reads its own, turning attention into extra per-word computation. Tied heads put 0.23–0.30 of their attention on themselves (normal: 0.06–0.13). Replace what they read from their own word by its average and the loss rises by 1.59 nats, against 0.24 in normal models: 6.5 times as much.</p>
+    <figure>
+      <div class="pair">
+        <div><div class="hm"><div class="sq"><canvas data-t="m|L6_tied|data|4|4|self"></canvas></div></div><p class="lab">Key = query · layer 4, head 4<span class="v"></span></p></div>
+        <div><div class="hm"><div class="sq"><canvas data-t="m|L6_normal|data|1|1|self"></canvas></div></div><p class="lab">Normal · its most self-attending head<span class="v"></span></p></div>
+      </div>
+    </figure>
+
+    <h3>A middle road: the sign variant</h3>
+    <p>Make the key the query with half its coordinates negated (<i>k</i> = <i>Dq</i>). The score stays symmetric, but a word can now score itself low. Sign models take back 46% of the cost of tying and grow previous-word heads like normal ones (0.38 and 0.58), yet still send the signal through the MLPs (about 70%).</p>
+  </div>
+</section>
+
+<section id="wiring">
+  <div class="col">
+    <h2><span class="n">3</span>Six layers deep, tied models still copy, with new wiring</h2>
+    <p>With six layers and MLPs the cost of tying falls to 0.028 nats, and tied models copy as well as normal ones. They do it differently.</p>
+
+    <h3>A new head finds the earlier copy</h3>
+    <p>Every six-layer tied model grows a head that finds the <b>earlier copy of the current word</b> (0.84–0.86; normal models 0.29). It is essential: switch it off and tied copying drops from 0.94 to 0.22–0.42 and the loss on the second copy goes from 0.04 to 7–8 nats. The same switch-off leaves normal and sign models near 0.9.</p>
+    <figure>
+      <div class="pair">
+        <div><div class="hm"><div class="sq"><canvas data-t="m|L6_tied|data|1|6|copy"></canvas></div></div><p class="lab">Key = query · layer 1, head 6<span class="v"></span></p></div>
+        <div><div class="hm"><div class="sq"><canvas data-t="m|L6_tied|data|4|1|ind"></canvas></div></div><p class="lab">…which the copying head (layer 4, head 1) needs<span class="v"></span></p></div>
+      </div>
+    </figure>
+
+    <h3>The MLPs build the shift</h3>
+    <p>About <b>95%</b> of what the tied copying head matches on is built by MLPs (sign: about 70%; normal: almost all by attention heads). Normal models pass the previous-word signal straight to the copying head. In tied models that direct route does nothing: the signal travels through the MLPs. Cut it there and copying drops to 0.10–0.23; remove the MLPs in between and it falls to 0.05–0.08 (normal keeps 0.62–0.84). That is why MLPs and depth shrink the cost of tying, from 0.086 nats to 0.045 with MLPs and 0.028 at six layers.</p>
+    <figure class="img">
+      <img src="figs/circuit.png" width="1778" height="656" alt="Dot plot of the induction head's attention to its target after switching one part off, for normal, tied and sign models. Switching off the earlier-copy head drops tied models to 0.22–0.42; cutting the previous-token head's route via the MLPs drops tied and sign models to about 0.1–0.3; removing the MLPs from layer 1 up drops them below 0.15, while normal models stay above 0.6.">
+      <figcaption><b>What six-layer copying needs.</b> Each row switches one thing off (mean ablation on 128 repeated random strings) and reports the strongest induction head's attention to its target; dots are seeds, ticks the mean. The two “only” rows switch the previous-token head off along one route into the induction head (path patching). Normal models read the previous-token head directly; tied and sign models read it through the MLPs. Tied models also need the earlier-copy head. The first MLP is never switched off: removing it breaks every model.</figcaption>
+    </figure>
+
+    <h3>The copying head wins by size</h3>
+    <p>Every word still matches itself best, so a tied copying head has to beat its own position. It does it by size: the word it wants gets a longer key, <b>1.6–1.75×</b> the current word's own key in tied copying heads (normal: 1.0–1.1).</p>
+  </div>
+</section>
+
+<section id="flip">
+  <div class="col">
+    <h2><span class="n">4</span>Flip W<sub>Q</sub> and W<sub>K</sub>: the network rebuilds them</h2>
+    <p class="one"><b>In short:</b> a head's job isn't stored in its query and key. The rest of the network (the head's values and outputs, the MLPs, and the layers that read it) remembers it. Flip the query and key of every head in a layer and the network doesn't reuse them: it rebuilds them, no faster than from random weights, and almost every head goes back to its own old job, unless a neighbouring head grabs it first.</p>
+    <p>Now run the experiment backwards. Take a trained normal model and <b>swap</b> the query and key weights of every head in a layer: both layers of a two-layer model, all six of a six-layer one. Every score is mirrored: how much word A wanted to look at word B becomes how much B wanted to look at A. Under the causal mask a head only ever used the lower triangle, so after the flip it sees exactly the scores training never shaped.</p>
+    <figure>
+      <div class="pair">
+        <div><div class="hm"><div class="sq"><canvas data-t="m|small_normal|data|0|6|prev"></canvas></div></div><p class="lab">A previous-word head, as trained<span class="v"></span></p></div>
+        <div><div class="hm"><div class="sq"><canvas data-t="m|small_normal|flip|0|6|start"></canvas></div></div><p class="lab">The same head, right after the flip<span class="v"></span></p></div>
+      </div>
+      <figcaption>Two attention-only layers, layer 0, head 6. After the flip it sees scores it was never trained on and dumps its attention on the start token.</figcaption>
+    </figure>
+
+    <h3>Reused? No: they are rebuilt</h3>
+    <p>Flipping both layers of a small model raises the loss by 3–4 nats. Copying is back at 0.5 after 2,083 steps, no faster than from freshly drawn weights (1,250). With every other weight frozen, a redrawn query and key rebuild themselves and end close to the originals (cosine 0.89): <b>the rest of the network is the template.</b></p>
+
+    <h3>Almost every head goes home</h3>
+    <p>A redrawn layer-0 head gets its previous-word job back in every seed (0.63–0.68). Every flipped layer-1 head, whether previous-word, self-attending or copying, returns to its own slot. Repair runs in order: self-attending heads first (a flip leaves the diagonal unchanged), then previous-word heads, then copying.</p>
+
+    <h3>Unless a neighbour wins the race</h3>
+    <p>The one exception: the big flipped previous-word head while every weight re-warms to 10<sup>−3</sup>. It stays at 0.01–0.02 for 6,103 steps, and a neighbouring head whose pattern already resembled it (cosine 0.96; head 2 in the run below) becomes the previous-word head instead. The flipped head is not stuck: it gets 7× the gradient, but training flattens its scores instead of turning them around.</p>
+    <p>Slow the rest of the network down (10<sup>−4</sup>) and the same head goes home in 3 of 3 seeds; train only Q and K and it is home by step 400; freeze the neighbour and it goes home in 2 of 3. Our teammate's runs agree: 6 of 6 at 10<sup>−4</sup>, 0 of 6 with everything re-warmed. Our reading: the job lives in the <b>slot</b>, not in the query and key. The head's values, outputs and the layers that read it still expect a previous-word head there and pull it back, unless a neighbour gets there first.</p>
+    <p class="quiet">Follow the one exception, the flipped head L0H6, and its neighbour L0H2 through the saved checkpoints of one run (two layers, attention only, seed 0), and pick the repair protocol.</p>
+  </div>
+  <div class="wide">
+    <div class="ctl"><div><span class="lbl">Repair protocol</span><div class="seg" id="prot"></div></div></div>
+    <div class="race">
+      <div class="panel"><h4 id="t1">the flipped head, L0H6</h4><div class="sq"><canvas id="c1"></canvas></div></div>
+      <div class="panel"><h4>its neighbour, L0H2</h4><div class="sq"><canvas id="c2"></canvas></div></div>
+      <div class="panel">
+        <h4>Attention to the previous token</h4>
+        <div class="fig" id="fig"></div>
+        <div class="slide"><input type="range" id="step" min="0" max="1" value="0" aria-label="Checkpoint"><span class="stepv" id="stepv"></span></div>
+        <p class="note">Measured on the sentence above. The paper's figure averages more text and three seeds, so its numbers differ a little.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col">
+    <figure class="img">
+      <img src="figs/race.png" width="1503" height="648" alt="Two line charts. (a) Previous-token attention of the flipped layer-0 head over the repair run: with everything re-warmed to 1e-3 it stays near 0 while its neighbour rises to about 0.55; with the rest held at 1e-4 or only W_Q and W_K training it returns to about 0.35–0.4; a redrawn head rises to about 0.65. (b) Six-layer induction heads: after a flip the upper head reaches about 0.95 while the lower heads stay near 0.1.">
+      <figcaption><b>Who gets the job back after a flip.</b> (a) Two-layer models: previous-token attention of the base model's layer-0 previous-token head after its query and key weights are flipped, by protocol (mean of 3 seeds). Under the 1e-3 re-warm the flipped head never returns and a neighbour (dashed) takes the job; held at 1e-4 or with only W<sub>Q</sub>, W<sub>K</sub> training, it returns to the level of an untouched copy trained the same way (triangles; rest at 1e-4: our team's run). A redrawn head always returns. (b) Six-layer models, every weight re-warmed to 1e-3: after a flip the lowest strong induction heads (5 heads over 3 seeds) stay dead and the strongest head one layer up carries the job; after a redraw both come back.</figcaption>
+    </figure>
+
+    <h3>Six layers: copying moves up a layer</h3>
+    <p>Flip all six layers: the loss jumps from 1.17 to 4.6 and is back within 0.02 by about step 2,000. Every previous-word head goes home. The lowest strong copying heads do not: they stay at 0.01, and the strongest copying head <b>one layer up</b> carries the job (0.80–0.89 by step 400). Copying ends as good as in an untouched copy.</p>
+  </div>
+</section>
+
+<section id="pythia">
+  <div class="col">
+    <h2><span class="n">5</span>Pythia-70M: copying moves up, or dies</h2>
+    <p>Flip all six layers of a real model: 300M tokens close 80% of the damage, but copying stays dead (0.02) and the model ends 1.19 nats behind an untouched copy. Flip only layers 0–3: copying <b>moves up</b> from layer 3 to layer 4 (0.51). Flip layers 4–5: those heads stay dead and the model routes around them.</p>
+    <table>
+      <thead><tr><th>Change</th><th style="text-align:right;padding-right:1.2em">Behind</th><th>What happens to the heads</th></tr></thead>
+      <tbody>
+        <tr><td>Redraw all six layers</td><td class="num">+0.12</td><td>induction comes back in its layer (0.78)</td></tr>
+        <tr><td>Flip all six layers</td><td class="num bad">+1.19</td><td>induction stays at 0.02</td></tr>
+        <tr><td>Flip, shrunk to the initial norm</td><td class="num">+0.29</td><td>lower layers repair; layer 5 collapses onto one token</td></tr>
+        <tr><td>Flip layers 0–3</td><td class="num">+0.32</td><td>induction moves up from layer 3 to 4 (0.51)</td></tr>
+        <tr><td>Flip layers 4–5</td><td class="num">+0.12</td><td>layers 4–5 stay dead; the model routes around them</td></tr>
+      </tbody>
+    </table>
+    <p class="small quiet">Loss above an untouched copy after 300M tokens of repair on Pile text. Why the top layers stay dead: the gradient reaching the flipped top heads through a one-hot softmax is 0.001 and 0.021 (untouched: 6.7, 9.6), and a W<sub>Q</sub> of norm about 190 turns only about 1% in 300M tokens; shrunk to its initial norm, 43–67%. Repairing two layers at a time is worse than all at once (4.39 against 4.01).</p>
+  </div>
+</section>
+
+<section id="heads">
+  <div class="col">
+    <h2><span class="n">6</span>Explore every head</h2>
+    <p>Pick a model, how its key is made and an input. Each small square is one real head: row = the word looking, column = the word looked at, darker = more attention. Click a head to enlarge it, or flip the trained weights.</p>
+  </div>
+  <div class="wide">
+    <div class="ctl">
+      <div><span class="lbl">Model</span><div class="seg" id="depth"></div></div>
+      <div><span class="lbl">How the key is made</span><div class="seg" id="arm"></div></div>
+      <div><span class="lbl">Input</span><div class="seg" id="preset"></div></div>
+      <div><span class="lbl">Swap the trained weights</span><button class="btn flip" id="flipb" aria-pressed="false">Flip W<sub>Q</sub> ↔ W<sub>K</sub></button></div>
+    </div>
+    <div class="bench">
+      <div class="panel"><div class="grid" id="grid"><div class="note">Loading the patterns…</div></div>
+        <p class="key">Tags: <b>ind</b> induction (looks at the token after the earlier copy), <b>copy</b> the earlier copy itself, <b>prev</b> the token before, <b>self</b> itself, <b>start</b> the start token. Tag shown at 0.3 or more.</p></div>
+      <div class="panel">
+        <h4 id="title">—</h4>
+        <div class="bigsq" id="bigbox"><canvas id="big"></canvas></div>
+        <p class="read" id="read">Point at a cell to read it.</p>
+        <div class="meters" id="meters"></div>
+        <p class="note" id="armnote"></p>
+      </div>
+    </div>
+    <ul class="tries" id="tries"></ul>
+  </div>
+</section>
+
+<section id="why">
+  <div class="col">
+    <h2>Takeaways</h2>
+    <p class="one">Queries and keys are separate so a word can look <i>back</i> at the words before it. Take that away and small models get worse; bigger models find another way around.</p>
+    <ol class="take">
+      <li style="--c:var(--tied)">
+        <h3>Looking back needs two different vectors</h3>
+        <p>When the key must equal the query, every word matches itself best, so “look at the word before me” becomes hard. Small models lose the ability to copy text they've seen.</p>
+        <p class="how"><span>How we got here:</span> we trained models with key = query and compared their heads with normal ones. The best previous-word head drops from 0.57 to 0.20 at six layers, and two attention-only layers almost stop copying (0.13 against 0.66). <a href="#tying">See §2, Tying ↑</a></p>
+      </li>
+      <li style="--c:var(--sign)">
+        <h3>Bigger models find a workaround</h3>
+        <p>With more layers, a tied model copies just as well, but it's wired differently: one head finds the earlier copy of the word, and the MLPs do the shifting. The cost drops from 0.086 to 0.028 nats.</p>
+        <p class="how"><span>How we got here:</span> we switched parts of six-layer models off one at a time and watched copying. Switch off the earlier-copy head and tied copying drops from 0.94 to 0.22–0.42; about 95% of what the copying head matches on is built by the MLPs. <a href="#wiring">See §3, New wiring ↑</a></p>
+      </li>
+      <li style="--c:var(--normal)">
+        <h3>The rest of the network remembers each head's job</h3>
+        <p>Flip the query and key of every head in a layer and the network rebuilds them from scratch, no faster than from random weights. Almost every head goes back to its own old job, unless a neighbour takes it first: the head's values and outputs, the MLPs and the layers that read it still expect that job.</p>
+        <p class="how"><span>How we got here:</span> we swapped W<sub>Q</sub> and W<sub>K</sub> in trained models and kept training. Copying is back after 2,083 steps, against 1,250 from fresh weights, and the flipped head goes home when the rest of the network trains slowly or only W<sub>Q</sub> and W<sub>K</sub> train; when everything trains fast, its neighbour wins the race. <a href="#flip">See §4, Flipping ↑</a></p>
+      </li>
+      <li style="--c:var(--ink)">
+        <h3>A big matrix pointing the wrong way is worse than a fresh one</h3>
+        <p>In Pythia-70M, redrawn layers recover, but flipped top layers stay broken (1.19 nats behind, against 0.12 for a redraw).</p>
+        <p class="how"><span>How we got here:</span> we flipped or redrew Pythia-70M's layers and trained for 300M tokens. Almost no gradient reaches the flipped top heads (0.001 and 0.021, against 6.7 and 9.6 untouched), and its large W<sub>Q</sub> turns only about 1%. <a href="#pythia">See §5, Pythia-70M ↑</a></p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  <div class="col">
+    <p>Models: GPT-style decoders trained on TinyStories (GPT-2 tokenizer), seed 0 unless a figure says otherwise. “2 layers + MLP” and “6 layers + MLP”: width 512, 8 heads. “2 layers, attention only”: width 256, 8 heads. Real-head patterns were computed in float32 from the saved weights and stored to 1/255. Numbers in the text come from our report (several seeds, 128 test strings), so they differ a little from one picture. The live toy head in section 1 is from our class poster.</p>
+    <p>Builds on Elhage et al. 2021, Olsson et al. 2022, Eldan and Li 2023, Biderman et al. 2023 and Kayyam et al. 2026.</p>
+    <p><a href="/lab/">← All lab pages</a></p>
+  </div>
+</footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const COL = {normal: "#2f6fd0", tied: "#ee7733", sign: "#14a085", flip: "#1D3344"};
+const ACC = "#c2410c";
+const stops = [[249, 247, 242], [107, 174, 214], [8, 48, 107]];
+const heatA = a => { const t = Math.min(1, Math.max(0, a)) * 2, k = Math.min(1, Math.floor(t)), f = t - k; return stops[k].map((v, x) => Math.round(v + (stops[k + 1][x] - v) * f)); };
+const heatS = a => "rgb(" + heatA(a).join(",") + ")";
+const MASK = [236, 231, 219];
+
+/* ---------- 1. the toy head (from the poster; simulated in the browser) ---------- */
+{
+  const START = "\u0001S";
+  const NAME = {normal: "Normal", tied: "Tied", sign: "Tied + sign", flip: "Flipped"};
+  const KEY = {normal: "k = W<sub>K</sub>x", tied: "k = q", sign: "k = Dq", flip: "W<sub>Q</sub> ↔ W<sub>K</sub>"};
+  const RULE = {
+    copy: {normal: "my token = your previous token", tied: "how alike our (token + previous token) are", sign: "my token = your previous, plus my previous = your token", flip: "your token = my previous token"},
+    look: {normal: "you sit right before me", tied: "how alike our positions are", sign: "you sit right before or right after me", flip: "you sit right after me"}
+  };
+  const WHY = {
+    copy: {
+      normal: "It finds the earlier copy of this word and copies the word that came after it.",
+      tied: "A similarity score finds words like me: the earlier copy, and me. So it repeats the current word, one position early.",
+      sign: "Symmetric: the mirrored match, my previous word = your word, scores as high as the right one.",
+      flip: "Transposed: it now looks for words equal to my previous word, so it repeats the past."
+    },
+    look: {
+      normal: "Each word looks at the one before it.",
+      tied: "Nothing is more like my position than my own, so the head looks at itself.",
+      sign: "A word can now score itself low, so the head looks back again.",
+      flip: "The learned pattern now points one step forward, into the masked half. The head falls onto the start token."
+    }
+  };
+  const MEAS = {
+    copy: {title: "Strongest induction head in our trained models", rows: [["2 layers + MLP", {normal: .83, tied: .61, sign: .90}], ["6 layers + MLP", {normal: .94, tied: .94, sign: .93}]],
+      flip: [["6 layers after a flip: the lowest induction heads", .01, "0.01"], ["…while the head one layer up, by step 400", .845, "0.80–0.89"]],
+      note: "Alone, a tied or sign head copies the wrong word. With six layers, MLPs rewrite the signal and they copy as well as normal models."},
+    look: {title: "Best previous-token head in our trained models", rows: [["2 layers + MLP", {normal: .66, tied: .27, sign: .74}], ["6 layers + MLP", {normal: .57, tied: .20, sign: .58}]],
+      flip: [["2 layers: the flipped head, every weight re-warmed", .015, "0.01–0.02"]],
+      note: "Tied heads lose the previous-token job; letting a token score itself low (sign) brings it back."}
+  };
+  const WORDS = ["orb", "kiln", "zest", "mauve", "quill", "fjord", "plume", "wick", "gale", "rune", "onyx", "tusk", "brine", "loom", "nib", "sleet", "moss", "cask", "fern", "dune", "harp", "jade", "knot", "pith"];
+  let seed = 11;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const randomTwice = () => { const pool = WORDS.slice(), out = []; for (let k = 0; k < 10; k++) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]); return out.concat(out); };
+  const PRESETS = {
+    random: randomTwice,
+    sentence: () => "the cat sat on the mat . the cat sat on the".split(" "),
+    harry: () => "Harry Potter and the Goblet of Fire . Later , Harry Potter and the".split(" ")
+  };
+  const state = {view: "copy", arm: "normal", beta: 5, toks: [], sel: 0};
+  const setWords = (w, sel) => { state.toks = [START].concat(w.slice(0, 24)); state.sel = sel != null ? Math.min(sel, state.toks.length - 1) : state.toks.length - 1; };
+  setWords(randomTwice(), 14);
+  const eq = (a, b) => a != null && b != null && a === b;
+  const score = (i, j) => {
+    const T = state.toks, a = state.arm;
+    if (state.view === "look") {
+      if (a === "normal") return j === i - 1 ? 1 : 0;
+      if (a === "tied") return (i === j ? 2 : 0) + (Math.abs(i - j) === 1 ? 1 : 0);
+      if (a === "sign") return Math.abs(i - j) === 1 ? 1 : 0;
+      return j === i + 1 ? 1 : 0;
+    }
+    const ti = T[i], tj = T[j], pi = i > 0 ? T[i - 1] : null, pj = j > 0 ? T[j - 1] : null;
+    if (a === "normal") return eq(ti, pj) ? 1 : 0;
+    if (a === "tied") return eq(ti, tj) + eq(ti, pj) + eq(pi, tj) + eq(pi, pj);
+    if (a === "sign") return eq(ti, pj) + eq(pi, tj);
+    return eq(tj, pi) ? 1 : 0;
+  };
+  const SINK = 3;
+  const attention = () => state.toks.map((_, i) => {
+    const l = []; for (let j = 0; j <= i; j++) l.push(state.beta * score(i, j) + (j === 0 ? SINK : 0));
+    const m = Math.max(...l), e = l.map(v => Math.exp(v - m)), z = e.reduce((x, y) => x + y, 0);
+    return e.map(v => v / z);
+  });
+  const show = t => (t === START ? "S" : t);
+  const selCol = () => state.arm === "flip" ? ACC : COL[state.arm];
+  const mbox = $("#matrix");
+  let A = [];
+  const drawMatrix = () => {
+    const W = mbox.clientWidth; if (!W || !A.length) return;
+    const n = state.toks.length, c = W / n; let o = "";
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const fill = j > i ? "rgb(" + MASK.join(",") + ")" : heatS(A[i][j] * 1.1);
+      o += `<rect x="${(j * c).toFixed(2)}" y="${(i * c).toFixed(2)}" width="${(c + .5).toFixed(2)}" height="${(c + .5).toFixed(2)}" fill="${fill}"/>`;
+    }
+    if (state.arm === "flip") for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (score(i, j) > 0)
+      o += `<rect x="${(j * c + 1.5).toFixed(2)}" y="${(i * c + 1.5).toFixed(2)}" width="${(c - 3).toFixed(2)}" height="${(c - 3).toFixed(2)}" fill="none" stroke="#ee7733" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+    o += `<line x1="0" y1="0" x2="${W}" y2="${W}" stroke="#1D3344" stroke-opacity=".3" stroke-dasharray="4 4"/>`;
+    o += `<rect x="1" y="${(state.sel * c + 1).toFixed(2)}" width="${W - 2}" height="${(c - 2).toFixed(2)}" fill="none" stroke="${selCol()}" stroke-width="2.5" rx="2"/>`;
+    o += `<rect x=".5" y=".5" width="${W - 1}" height="${W - 1}" fill="none" stroke="#6B7E8A"/>`;
+    mbox.innerHTML = `<svg viewBox="0 0 ${W} ${W}" aria-hidden="true">${o}</svg>`;
+  };
+  new ResizeObserver(drawMatrix).observe(mbox);
+  mbox.addEventListener("click", ev => { const r = mbox.getBoundingClientRect(), n = state.toks.length; select(Math.min(n - 1, Math.max(0, Math.floor((ev.clientY - r.top) / (r.height / n))))); });
+  const predict = i => {
+    const mass = new Map(); let s = 0;
+    A[i].forEach((w, j) => { const t = state.toks[j]; if (t === START) s += w; else mass.set(t, (mass.get(t) || 0) + w); });
+    let best = null, bw = 0; mass.forEach((w, t) => { if (w > bw) { bw = w; best = t; } });
+    return {best, bw, s};
+  };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const pct = x => Math.round(x * 100) + "%";
+  const drawChips = () => {
+    const box = $("#chips"), i = state.sel, c = selCol(); box.replaceChildren();
+    state.toks.forEach((t, j) => {
+      const b = el("button", "chip", show(t)), w = j <= i ? A[i][j] : 0;
+      b.style.background = heatS(w * 1.1); if (w > .45) b.style.color = "#fff";
+      if (j > i) b.classList.add("future");
+      if (j === i) { b.classList.add("sel"); b.style.setProperty("--c", c); }
+      b.title = j <= i ? pct(w) + " of the attention" : "later word, hidden by the mask";
+      b.addEventListener("click", () => select(j)); box.append(b);
+    });
+    if (state.view === "copy" && i === state.toks.length - 1) {
+      const p = predict(i);
+      if (p.best !== null && p.bw > p.s) { const g = el("span", "chip ghost", show(p.best) + " ?"); g.style.setProperty("--c", c); box.append(g); }
+    }
+  };
+  const drawOut = () => {
+    const i = state.sel, T = state.toks, big = $("#tbig"); big.replaceChildren();
+    const add = (t, cls) => big.append(cls ? el("span", cls, t) : document.createTextNode(t));
+    if (state.view === "copy") {
+      const p = predict(i); add("‘" + show(T[i]) + "’", "tok");
+      if (i === 0 || p.best === null || p.s >= p.bw) add(" has nothing to copy: it rests on the start token.");
+      else {
+        add(" copies "); add("‘" + show(p.best) + "’", "tok"); add(" (" + pct(p.bw) + "). ");
+        if (i < T.length - 1) { if (p.best === T[i + 1]) add("✓ the real next word", "ok"); else { add("✗ the real next word is ", "bad"); add("‘" + show(T[i + 1]) + "’", "tok"); } }
+        else add("Its guess for the next word.");
+      }
+    } else {
+      let jb = 0; A[i].forEach((w, j) => { if (w > A[i][jb]) jb = j; });
+      add("‘" + show(T[i]) + "’", "tok"); add(" looks at ");
+      if (jb === i) add("itself", "tok"); else if (jb === 0) add("the start token", "tok"); else add("‘" + show(T[jb]) + "’", "tok");
+      add(" (" + pct(A[i][jb]) + "). ");
+      if (i > 0 && jb === i - 1) add("✓ the word before it", "ok"); else if (i > 0) add("✗ not the word before it", "bad");
+    }
+    $("#twhy").textContent = WHY[state.view][state.arm];
+  };
+  const drawArms = () => {
+    $("#arms").innerHTML = ["normal", "tied", "sign", "flip"].map(a =>
+      `<button class="armc" data-a="${a}" style="--c:${COL[a]}" aria-pressed="${a === state.arm}"><span class="nm">${NAME[a]}<span class="k">${KEY[a]}</span></span><span class="f">score: ${RULE[state.view][a]}</span></button>`).join("");
+  };
+  const drawMeasured = () => {
+    const m = MEAS[state.view]; let h = `<h4>${m.title}</h4>`;
+    if (state.arm === "flip") h += m.flip.map(([l, v, t]) => `<div class="mg"><span>${l}</span><div class="mr on" style="grid-template-columns:minmax(0,1fr) 5.4em"><div class="bar"><i style="width:${v * 100}%;background:var(--ink)"></i></div><span class="v">${t}</span></div></div>`).join("");
+    else h += m.rows.map(([l, v]) => `<div class="mg"><span>${l}</span>${["normal", "tied", "sign"].map(a => `<div class="mr${a === state.arm ? " on" : ""}"><span style="color:${COL[a]}">${NAME[a].replace("Tied + sign", "Sign")}</span><div class="bar"><i style="width:${v[a] * 100}%;background:${COL[a]}"></i></div><span class="v">${v[a].toFixed(2)}</span></div>`).join("")}</div>`).join("");
+    h += `<p class="note">${m.note}</p>`;
+    $("#measured").innerHTML = h;
+  };
+  const render = () => { A = attention(); drawMatrix(); drawChips(); drawOut(); drawArms(); drawMeasured(); };
+  const select = i => { state.sel = i; render(); };
+  $("#arms").addEventListener("click", ev => { const b = ev.target.closest(".armc"); if (!b) return; state.arm = b.dataset.a; render(); });
+  $("#views").addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; state.view = b.dataset.v; document.querySelectorAll("#views button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); render(); });
+  const markPreset = p => document.querySelectorAll("#presets button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.p === p)));
+  $("#presets").addEventListener("click", ev => {
+    const b = ev.target.closest("button"); if (!b) return; const p = b.dataset.p;
+    setWords(p === "shuffle" ? randomTwice() : PRESETS[p](), p === "shuffle" || p === "random" ? 14 : null);
+    markPreset(p === "shuffle" ? "random" : p); $("#mine").value = ""; render();
+  });
+  $("#mine").addEventListener("input", ev => { const w = ev.target.value.trim().split(/\s+/).filter(Boolean); if (!w.length) return; setWords(w); markPreset(null); render(); });
+  $("#beta").addEventListener("input", ev => { state.beta = +ev.target.value; $("#betav").textContent = state.beta; render(); });
+  render();
+}
+
+/* ---------- real heads (data.json) ---------- */
+const DEPTHS = [["L2", "2 layers + MLP"], ["L6", "6 layers + MLP"], ["small", "2 layers, attention only"]];
+const ARMNOTE = {
+  normal: "Normal: the key is its own projection, k = Wₖx, so a head can match “my token” against “your previous token”.",
+  tied: "Tied: k = q, so the score is a similarity and a token scores itself highest. A flip changes nothing: there is no separate Wₖ.",
+  sign: "Tied + sign: k = Dq, half the coordinates negated, so the score is symmetric but a token can score itself low."
+};
+const st = {depth: "L6", arm: "normal", preset: 0, flip: false, l: 4, h: 2, prot: "flipL0", step: 0};
+let D = null;
+const dec = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const cache = new Map();
+const arr = (key, kind, p) => { const k = key + kind + p; if (!cache.has(k)) cache.set(k, dec(D.models[key][kind][p])); return cache.get(k); };
+const mkey = () => st.depth === "small" ? "small_normal" : st.depth + "_" + st.arm;
+const at = (A, H, T, l, h, i, j) => A[((l * H + h) * T + i) * T + j] / 255;
+const SP = () => Math.max(0, D.presets.findIndex(q => q.name.startsWith("A story")));
+
+function scores(get, T, N) {
+  let ind = 0, cp = 0, n = 0;
+  for (let i = N + 2; i <= 2 * N; i++) { ind += get(i, i - N + 1); cp += get(i, i - N); n++; }
+  let pv = 0, sf = 0, s0 = 0;
+  for (let i = 2; i < T; i++) pv += get(i, i - 1);
+  for (let i = 1; i < T; i++) { sf += get(i, i); s0 += get(i, 0); }
+  return {ind: ind / n, copy: cp / n, prev: pv / (T - 2), self: sf / (T - 1), start: s0 / (T - 1)};
+}
+const ROLE = ["ind", "copy", "prev", "self", "start"];
+const tagOf = s => { let best = null, v = .3; for (const k of ROLE) if (s[k] >= v) { v = s[k]; best = k; } return best; };
+const markCells = (m, T, N) => { const o = [];
+  if (m === "prev") for (let i = 2; i < T; i++) o.push([i, i - 1]);
+  if (m === "ind") for (let i = N + 2; i <= 2 * N; i++) o.push([i, i - N + 1]);
+  if (m === "copy") for (let i = N + 1; i <= 2 * N; i++) o.push([i, i - N]);
+  if (m === "start") for (let i = 1; i < T; i++) o.push([i, 0]);
+  if (m === "self") for (let i = 1; i < T; i++) o.push([i, i]);
+  return o; };
+
+function paintSmall(cv, get, T) {
+  cv.width = T; cv.height = T;
+  const c = cv.getContext("2d"), im = c.createImageData(T, T);
+  for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
+    const o = (i * T + j) * 4, rgb = j > i ? MASK : heatA(get(i, j) * 1.1);
+    im.data[o] = rgb[0]; im.data[o + 1] = rgb[1]; im.data[o + 2] = rgb[2]; im.data[o + 3] = 255;
+  }
+  c.putImageData(im, 0, 0);
+}
+function paintBig(cv, get, T, toks, N, onHover, marks) {
+  const box = cv.parentElement, W = box.clientWidth, dpr = window.devicePixelRatio || 1;
+  if (!W) return;
+  cv.width = W * dpr; cv.height = W * dpr;
+  const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, W);
+  const lab = W > 330 ? 64 : 0, cs = (W - lab - 2) / T, x0 = lab, y0 = lab;
+  for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
+    const rgb = j > i ? MASK : heatA(get(i, j) * 1.1);
+    c.fillStyle = `rgb(${rgb})`; c.fillRect(x0 + j * cs, y0 + i * cs, cs + .6, cs + .6);
+  }
+  c.strokeStyle = "#6B7E8A"; c.lineWidth = 1;
+  for (const b of [1, N + 1]) { c.beginPath(); c.moveTo(x0 + b * cs, y0); c.lineTo(x0 + b * cs, y0 + T * cs); c.moveTo(x0, y0 + b * cs); c.lineTo(x0 + T * cs, y0 + b * cs); c.stroke(); }
+  c.strokeRect(x0, y0, T * cs, T * cs);
+  if (marks) { const lw = cs < 12 ? 1 : 2; c.strokeStyle = "#ea580c"; c.lineWidth = lw; for (const [i, j] of marks) c.strokeRect(x0 + j * cs + lw * .75, y0 + i * cs + lw * .75, cs - lw * 1.5, cs - lw * 1.5); }
+  if (lab) {
+    c.font = `${Math.max(11, Math.min(14, cs * .8))}px "EB Garamond", Georgia, serif`;
+    c.fillStyle = "#4E6575"; c.textBaseline = "middle";
+    const short = t => (t.length > 7 ? t.slice(0, 6) + "…" : t).replace(/\n/g, "⏎");
+    for (let i = 0; i < T; i++) {
+      c.textAlign = "right"; c.fillText(short(toks[i]), x0 - 4, y0 + (i + .5) * cs);
+      c.save(); c.translate(x0 + (i + .5) * cs, y0 - 4); c.rotate(-Math.PI / 2); c.textAlign = "left"; c.fillText(short(toks[i]), 0, 0); c.restore();
+    }
+  }
+  cv.onmousemove = ev => {
+    const r = cv.getBoundingClientRect(), j = Math.floor((ev.clientX - r.left - x0) / cs), i = Math.floor((ev.clientY - r.top - y0) / cs);
+    if (onHover && i >= 0 && j >= 0 && i < T && j < T) onHover(i, j);
+  };
+}
+const hoverText = (p, i, j, get) => j > i ? "Blank: a word cannot look ahead." : `“${p.tokens[i].trim()}” (row ${i}) gives ${(get(i, j) * 100).toFixed(0)}% of its attention to “${p.tokens[j].trim()}” (column ${j}).`;
+
+/* the figures in the text: canvas[data-t] = model|key|kind|layer|head|metric, or r|protocol|last|layer|head|metric */
+const SHORT = {prev: "on the word before", ind: "on the word after its earlier copy", copy: "on its earlier copy", start: "on the start token", self: "on itself"};
+function renderFigs() {
+  if (!D) return;
+  const pi = SP(), p = D.presets[pi], T = p.T, N = p.N;
+  document.querySelectorAll("canvas[data-t]").forEach(cv => {
+    const [t, k, kind, l, h, met] = cv.dataset.t.split("|");
+    let A, H = 8;
+    if (t === "r") { const fr = D.repair[k].data[pi]; A = dec(fr[kind === "last" ? fr.length - 1 : +kind]); }
+    else { A = arr(k, kind, pi); H = D.models[k].H; }
+    const get = (i, j) => at(A, H, T, +l, +h, i, j);
+    paintBig(cv, get, T, p.tokens, N, null, markCells(met, T, N));
+    const v = cv.closest(".pair > div").querySelector(".v");
+    if (v) v.textContent = `${Math.round(scores(get, T, N)[met] * 100)}% ${SHORT[met]}`;
+  });
+}
+
+/* 6. every head */
+function render() {
+  if (!D) return;
+  const key = mkey(), m = D.models[key], p = D.presets[st.preset], T = p.T, N = p.N;
+  const kind = st.flip && m.flip ? "flip" : "data";
+  const A = arr(key, kind, st.preset);
+  if (st.l >= m.L) st.l = m.L - 1;
+  $("#depth").innerHTML = DEPTHS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${k === st.depth}">${n}</button>`).join("");
+  $("#arm").innerHTML = ["normal", "tied", "sign"].map(a => `<button class="arm" style="--c:${COL[a]}" data-k="${a}" aria-pressed="${a === st.arm}" ${st.depth === "small" && a !== "normal" ? "disabled" : ""}>${a === "sign" ? "tied + sign" : a}</button>`).join("");
+  $("#preset").innerHTML = D.presets.map((q, k) => `<button data-k="${k}" aria-pressed="${k === st.preset}">${q.name}</button>`).join("");
+  const fb = $("#flipb"); fb.disabled = !m.flip; fb.setAttribute("aria-pressed", String(st.flip && !!m.flip));
+  const g = $("#grid"); g.replaceChildren(); g.append(document.createElement("div"));
+  for (let h = 0; h < m.H; h++) g.append(Object.assign(document.createElement("div"), {className: "lh", textContent: "H" + h}));
+  for (let l = 0; l < m.L; l++) {
+    g.append(Object.assign(document.createElement("div"), {className: "ll", textContent: "L" + l}));
+    for (let h = 0; h < m.H; h++) {
+      const get = (i, j) => at(A, m.H, T, l, h, i, j), b = document.createElement("button");
+      b.className = "head" + (l === st.l && h === st.h ? " sel" : ""); b.setAttribute("aria-label", `Layer ${l} head ${h}`);
+      const cv = document.createElement("canvas"); paintSmall(cv, get, T); b.append(cv);
+      const t = tagOf(scores(get, T, N)); if (t) b.append(Object.assign(document.createElement("span"), {className: "tag", textContent: t}));
+      b.onclick = () => { st.l = l; st.h = h; render(); };
+      g.append(b);
+    }
+  }
+  const get = (i, j) => at(A, m.H, T, st.l, st.h, i, j), s = scores(get, T, N);
+  $("#title").textContent = `${m.label}${kind === "flip" ? ", flipped" : ""}: layer ${st.l}, head ${st.h}`;
+  paintBig($("#big"), get, T, p.tokens, N, (i, j) => { $("#read").textContent = hoverText(p, i, j, get); });
+  $("#meters").innerHTML = [["Induction", s.ind], ["Earlier copy", s.copy], ["Previous token", s.prev], ["Itself", s.self], ["Start token", s.start]]
+    .map(([n, v]) => `<div class="m"><span>${n}</span><div class="bar"><i style="width:${(v * 100).toFixed(1)}%"></i></div><span class="v">${v.toFixed(2)}</span></div>`).join("");
+  $("#armnote").textContent = (st.depth === "small" ? "Two attention-only layers, normal model. " : "") + ARMNOTE[m.arm] + (kind === "flip" ? " Flipped: W_Q and W_K swapped in every layer, no retraining. Each layer-0 score matrix is now exactly the transpose of the trained one." : "");
+}
+
+/* 4. the race, on the story sentence */
+function renderRace() {
+  if (!D || !Object.keys(D.repair).length) return;
+  const keys = Object.keys(D.repair); if (!D.repair[st.prot]) st.prot = keys[0];
+  const R = D.repair[st.prot], pi = SP(), p = D.presets[pi], T = p.T, N = p.N, H = 8, steps = R.steps;
+  if (st.step >= steps.length) st.step = steps.length - 1;
+  $("#prot").innerHTML = keys.map(k => `<button data-k="${k}" aria-pressed="${k === st.prot}">${D.repair[k].label}</button>`).join("");
+  const sl = $("#step"); sl.max = steps.length - 1; sl.value = st.step;
+  $("#stepv").textContent = steps[st.step] === 0 ? (st.prot === "control" ? "step 0" : "step 0, just changed") : `step ${steps[st.step].toLocaleString("en-US")}`;
+  $("#t1").textContent = st.prot.startsWith("flip") || st.prot.startsWith("qk") ? "the flipped head, L0H6" : st.prot === "reinitL0" ? "the redrawn head, L0H6" : "the untouched head, L0H6";
+  const frames = R.data[pi].map(dec);
+  const prevOf = (A, h) => { let v = 0; for (let i = 2; i < T; i++) v += at(A, H, T, 0, h, i, i - 1); return v / (T - 2); };
+  paintBig($("#c1"), (i, j) => at(frames[st.step], H, T, 0, D.slot, i, j), T, p.tokens, N);
+  paintBig($("#c2"), (i, j) => at(frames[st.step], H, T, 0, D.runner, i, j), T, p.tokens, N);
+  const ys = [frames.map(A => prevOf(A, D.slot)), frames.map(A => prevOf(A, D.runner))];
+  const box = $("#fig"), W = box.clientWidth, Hh = box.clientHeight; if (!W) return;
+  const ml = 34, mb = 26, mt = 8, mr = 10, xs = steps.map(s => Math.log10(Math.max(s, 5)));
+  const x = v => ml + (v - xs[0]) / (xs[xs.length - 1] - xs[0]) * (W - ml - mr), y = v => mt + (1 - v) * (Hh - mt - mb);
+  let o = "";
+  for (const v of [0, .25, .5, .75, 1]) o += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="#DCD5C6"/><text x="${ml - 6}" y="${y(v) + 4}" font-size="12" text-anchor="end" fill="#4E6575">${v}</text>`;
+  for (const t of [10, 100, 1000]) if (Math.log10(t) > xs[0] && Math.log10(t) < xs[xs.length - 1]) o += `<text x="${x(Math.log10(t))}" y="${Hh - 8}" font-size="12" text-anchor="middle" fill="#4E6575">${t.toLocaleString("en-US")}</text>`;
+  o += `<text x="${W - mr}" y="${Hh - 8}" font-size="12" text-anchor="end" fill="#4E6575">steps</text>`;
+  const cols = [ACC, "#1D3344"], names = ["L0H6", "L0H2"], dash = ["", "5 3"];
+  ys.forEach((yy, k) => {
+    o += `<polyline fill="none" stroke="${cols[k]}" stroke-width="2" stroke-dasharray="${dash[k]}" points="${yy.map((v, n) => `${x(xs[n]).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
+    o += `<circle cx="${x(xs[st.step])}" cy="${y(yy[st.step])}" r="5" fill="${cols[k]}" stroke="#F9F7F2" stroke-width="1.5"/>`;
+    o += `<text x="${ml + 8}" y="${mt + 14 + k * 16}" font-size="13" fill="${cols[k]}">${k ? "- - " : "—— "}${names[k]} ${yy[st.step].toFixed(2)}</text>`;
+  });
+  o += `<line x1="${x(xs[st.step])}" x2="${x(xs[st.step])}" y1="${mt}" y2="${Hh - mb}" stroke="#6B7E8A" stroke-dasharray="2 3"/>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Previous-token attention of the two heads across the repair run" style="font-family:'EB Garamond',Georgia,serif">${o}</svg>`;
+}
+
+const TRY = [
+  ["normal", "Textbook copying", "6 layers + MLP, normal: L2H6 looks one token back, L4H2 is the induction head.", {depth: "L6", arm: "normal", flip: false, l: 4, h: 2, preset: 0}],
+  ["tied", "Same skill, new wiring", "6 layers, tied: L1H6 finds the earlier copy of the current token, L4H1 still copies.", {depth: "L6", arm: "tied", flip: false, l: 1, h: 6, preset: 0}],
+  ["tied", "Tying costs the previous-token head", "2 layers + MLP: the best previous-token head scores 0.77 when normal (L0H0) but 0.27 when tied (L0H7). Switch the arm to compare.", {depth: "L2", arm: "tied", flip: false, l: 0, h: 7, preset: 0}],
+  ["normal", "Flip a previous-token head", "2 layers, attention only, L0H6. Press Flip: the trained scores are transposed and it falls onto the start token.", {depth: "small", arm: "normal", flip: false, l: 0, h: 6, preset: 0}]
+];
+$("#tries").innerHTML = TRY.map(([a, t, d], k) => `<li><button data-k="${k}" style="--c:${COL[a]}"><b>${t}.</b> <span>${d}</span></button></li>`).join("");
+$("#tries").onclick = ev => { const b = ev.target.closest("button"); if (!b || !D) return; Object.assign(st, TRY[+b.dataset.k][3]); render(); };
+$("#depth").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; st.depth = b.dataset.k; if (st.depth === "small") st.arm = "normal"; render(); };
+$("#arm").onclick = ev => { const b = ev.target.closest("button"); if (!b || b.disabled) return; st.arm = b.dataset.k; render(); };
+$("#preset").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; st.preset = +b.dataset.k; render(); };
+$("#flipb").onclick = () => { st.flip = !st.flip; render(); };
+$("#prot").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; st.prot = b.dataset.k; renderRace(); };
+$("#step").oninput = ev => { st.step = +ev.target.value; renderRace(); };
+
+let raf = 0, lastW = 0;
+const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { renderFigs(); render(); renderRace(); }); };
+new ResizeObserver(() => { const w = document.documentElement.clientWidth; if (w !== lastW) { lastW = w; redraw(); } }).observe(document.body);
+
+fetch("data.json").then(r => r.json()).then(j => { D = j; for (const q of D.presets) q.tokens[0] = "⟨start⟩"; lastW = document.documentElement.clientWidth; renderFigs(); render(); renderRace(); })
+  .catch(e => { $("#grid").innerHTML = `<div class="note">Could not load the patterns (${String(e).replace(/[<>&]/g, "")}).</div>`; });
+}
+</script>
+</body>
+</html>

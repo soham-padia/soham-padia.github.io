@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lab — Soham Padia</title>
-<meta name="description" content="Interactive pages from Soham Padia's experiments: feed-forward gates against SwiGLU, and trained transformers rewired at inference.">
+<meta name="description" content="Interactive pages from Soham Padia's experiments: attention whose key must equal its query, feed-forward gates against SwiGLU, and trained transformers rewired at inference.">
 <meta name="author" content="Soham Padia">
 <meta name="theme-color" content="#F3F0E8">
 <link rel="icon" type="image/png" sizes="32x32" href="/img/icon/icon-32.png">
@@ -84,6 +84,11 @@ h1{ font-weight:400; margin:0 0 .5em; font-size:clamp(2.1rem, 1.3rem + 2.6vw, 3.
   <p class="lede">Interactive pages from my experiments, to poke at the results yourself.</p>
 
   <ul class="labs">
+    <li>
+      <time datetime="2026-12-10">December 10, 2026</time>
+      <h2><a href="/lab/mirror-attention/">Mirror Attention</a></h2>
+      <p>What if a word’s question had to be its own answer? Tie the key to the query, or swap the two in a trained model. Play with a toy head, see real heads from the models we trained, and scrub a repair run checkpoint by checkpoint. With Yu Zhang.</p>
+    </li>
     <li>
       <time datetime="2026-11-24">November 24, 2026</time>
       <h2><a href="/research/q-lens/">The bend behind a thought</a></h2>
